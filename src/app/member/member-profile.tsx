@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 import { ProfilePhoto } from "./profile/profile-photo";
 import { RecordReference } from "../components/record-reference";
 type Profile = {
@@ -26,29 +28,19 @@ export function MemberProfile({
   summary?: boolean;
   coordinatorOnly?: boolean;
 }) {
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [choices, setChoices] = useState<Coordinator[]>([]);
+  const profileQuery = useRecordQuery<Profile>("/api/member/profile");
+  const profile = profileQuery.data;
+  const choicesQuery = useRecordQuery<Coordinator[]>(
+    coordinatorOnly ? "/api/member/coordinator" : null,
+  );
+  const choices = choicesQuery.data ?? [];
+  const commandLock = useRef(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/member/profile");
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Profile unavailable");
-      setProfile(body);
-      if (coordinatorOnly) {
-        const result = await fetch("/api/member/coordinator");
-        if (result.ok) setChoices(await result.json());
-      }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Profile unavailable");
-    }
-  }, [coordinatorOnly]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   const save = async (event: FormEvent<HTMLFormElement>, coordinator: boolean) => {
     event.preventDefault();
+    if (commandLock.current || !profileQuery.ready || (coordinator && !choicesQuery.ready)) return;
+    commandLock.current = true;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     try {
@@ -71,10 +63,12 @@ export function MemberProfile({
           ? "Coordinator changed. Both Coordinators were notified and assignment history was preserved."
           : "Profile updated.",
       );
-      await load();
+      await profileQuery.refresh();
+      if (coordinator) await choicesQuery.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Update failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
@@ -89,6 +83,14 @@ export function MemberProfile({
         <h2>{coordinatorOnly ? "Assignment" : "Personal details"}</h2>
       )}
       {message && <p role="status">{message}</p>}
+      <RecordQueryFeedback {...profileQuery} label="profile" retry={profileQuery.refresh} />
+      {coordinatorOnly && (
+        <RecordQueryFeedback
+          {...choicesQuery}
+          label="active Coordinators"
+          retry={choicesQuery.refresh}
+        />
+      )}
       {profile ? (
         <>
           {!summary && (
@@ -129,7 +131,12 @@ export function MemberProfile({
                 Reason for change
                 <textarea name="reason" minLength={3} maxLength={1000} required />
               </label>
-              <button disabled={busy}>Change Coordinator</button>
+              <button disabled={busy || !choicesQuery.ready || !choices.length}>
+                Change Coordinator
+              </button>
+              {choicesQuery.ready && !choices.length && (
+                <p>No active Coordinators are available. Contact the Foundation for assignment.</p>
+              )}
             </form>
           ) : (
             <>
@@ -137,9 +144,10 @@ export function MemberProfile({
                 fullName={profile.fullName}
                 photoUpdatedAt={profile.photoUpdatedAt}
                 canViewIdCard={profile.canViewIdCard}
-                onPhotoChanged={(photoUpdatedAt) =>
-                  setProfile((current) => current && { ...current, photoUpdatedAt })
-                }
+                onPhotoChanged={(updatedAt) => {
+                  setMessage(updatedAt ? "Profile photo saved." : "Profile photo removed.");
+                  void profileQuery.refresh();
+                }}
               />
               <RecordReference kind="MEM" externalId={profile.externalId} label="Member ID" />
               <p>
@@ -178,9 +186,7 @@ export function MemberProfile({
             </>
           )}
         </>
-      ) : (
-        !message && <p>Loading profile…</p>
-      )}
+      ) : null}
     </article>
   );
 }

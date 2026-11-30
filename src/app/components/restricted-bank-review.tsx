@@ -1,15 +1,21 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 export function RestrictedBankReview({ nomineeExternalId }: { nomineeExternalId: string }) {
   const [details, setDetails] = useState<{
+    nomineeExternalId: string;
     accountHolderName: string;
     accountNumber: string;
     ifsc: string;
   } | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  const currentDetails = details?.nomineeExternalId === nomineeExternalId ? details : null;
   const review = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const request = ++sequence.current;
+    const requestedNominee = nomineeExternalId;
+    setDetails(null);
     setBusy(true);
     const form = new FormData(event.currentTarget);
     try {
@@ -20,12 +26,19 @@ export function RestrictedBankReview({ nomineeExternalId }: { nomineeExternalId:
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Bank review denied");
-      setDetails(result);
+      if (request !== sequence.current) return;
+      setDetails({
+        nomineeExternalId: requestedNominee,
+        accountHolderName: result.accountHolderName,
+        accountNumber: result.accountNumber,
+        ifsc: result.ifsc,
+      });
       setMessage("Sensitive bank access was recorded in the audit log.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Bank review failed");
+      if (request === sequence.current)
+        setMessage(error instanceof Error ? error.message : "Bank review failed");
     } finally {
-      setBusy(false);
+      if (request === sequence.current) setBusy(false);
     }
   };
   return (
@@ -38,12 +51,20 @@ export function RestrictedBankReview({ nomineeExternalId }: { nomineeExternalId:
         <button disabled={busy}>Review restricted bank details</button>
       </form>
       <p role="status">{message}</p>
-      {details && (
+      {currentDetails && (
         <>
-          <p>{details.accountHolderName}</p>
-          <p>Account: {details.accountNumber}</p>
-          <p>IFSC: {details.ifsc}</p>
-          <button onClick={() => setDetails(null)}>Hide details</button>
+          <p>{currentDetails.accountHolderName}</p>
+          <p>Account: {currentDetails.accountNumber}</p>
+          <p>IFSC: {currentDetails.ifsc}</p>
+          <button
+            onClick={() => {
+              sequence.current += 1;
+              setDetails(null);
+              setBusy(false);
+            }}
+          >
+            Hide details
+          </button>
         </>
       )}
     </section>

@@ -1,5 +1,7 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { useRecordQuery } from "../../components/use-record-query";
+import { RecordQueryFeedback } from "../../components/record-query-feedback";
 type Nominee = {
   externalId: string;
   fullName: string;
@@ -10,22 +12,12 @@ type Nominee = {
   documents: { externalId: string; originalFilename: string }[];
 };
 export function MemberNomineeManager() {
-  const [nominees, setNominees] = useState<Nominee[]>([]);
+  const query = useRecordQuery<Nominee[]>("/api/member/nominees");
+  const nominees = query.data ?? [];
+  const load = query.refresh;
+  const commandLock = useRef(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/member/nominees");
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Cannot load nominees");
-      setNominees(body);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Cannot load nominees");
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
   const upload = async (id: string, file: File) => {
     const payload = new FormData();
     payload.set("evidence", file);
@@ -39,6 +31,8 @@ export function MemberNomineeManager() {
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     const element = event.currentTarget;
     const form = new FormData(element);
     setBusy(true);
@@ -90,6 +84,7 @@ export function MemberNomineeManager() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not submit nominee");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
@@ -101,6 +96,7 @@ export function MemberNomineeManager() {
         valid.
       </p>
       <p role="status">{message}</p>
+      <RecordQueryFeedback {...query} label="nominees" retry={load} />
       {nominees.map((nominee) => (
         <article key={nominee.externalId}>
           <h2>{nominee.fullName}</h2>
@@ -153,7 +149,7 @@ export function MemberNomineeManager() {
       <article>
         <h2>Submit nominee / replacement</h2>
         <form onSubmit={submit}>
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || !query.ready}>
             <label>
               Nominee kind
               <select name="kind">

@@ -1,29 +1,28 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
+import { shortRecordReference } from "../../domain/record-reference";
 type Candidate = { externalId: string; fullName: string; amountPaise: number };
 export function AdminMembershipAccess() {
-  const [members, setMembers] = useState<Candidate[]>([]);
   const [search, setSearch] = useState("");
+  const [term, setTerm] = useState("");
+  const query = useRecordQuery<Candidate[]>(
+    `/api/admin/membership-access?search=${encodeURIComponent(term)}`,
+  );
+  const members = query.data ?? [];
+  const load = query.refresh;
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState("RECORD_PAYMENT");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const command = useRef<string | null>(null);
-  const load = useCallback(async (term = "") => {
-    const response = await fetch(
-      `/api/admin/membership-access?search=${encodeURIComponent(term)}`,
-      { cache: "no-store" },
-    );
-    if (!response.ok) throw new Error("Membership registrations could not be loaded.");
-    setMembers(await response.json());
-  }, []);
-  useEffect(() => {
-    void load().catch((error) => setMessage(error.message));
-  }, [load]);
+  const commandLock = useRef(false);
   const member = members.find((item) => item.externalId === selected);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !member) return;
+    if (commandLock.current || !query.ready || !member) return;
+    commandLock.current = true;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setMessage("");
@@ -55,10 +54,11 @@ export function AdminMembershipAccess() {
       );
       setSelected("");
       command.current = null;
-      await load(search);
+      await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Membership update unavailable.");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   }
@@ -73,7 +73,10 @@ export function AdminMembershipAccess() {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void load(search).catch((error) => setMessage(error.message));
+          setSelected("");
+          command.current = null;
+          if (search.trim() === term) void load();
+          else setTerm(search.trim());
         }}
       >
         <label>
@@ -87,8 +90,10 @@ export function AdminMembershipAccess() {
         </label>
         <button disabled={busy}>Search registrations</button>
       </form>
+      <RecordQueryFeedback {...query} label="membership registrations" retry={load} />
+      {query.ready && !members.length && <p>No pending registrations match this search.</p>}
       <form onSubmit={submit}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy || !query.ready}>
           <label>
             Member
             <select
@@ -102,7 +107,7 @@ export function AdminMembershipAccess() {
               <option value="">Choose a registration</option>
               {members.map((item) => (
                 <option key={item.externalId} value={item.externalId}>
-                  {item.fullName} · {item.externalId}
+                  {item.fullName} · {shortRecordReference("MEM", item.externalId)}
                 </option>
               ))}
             </select>

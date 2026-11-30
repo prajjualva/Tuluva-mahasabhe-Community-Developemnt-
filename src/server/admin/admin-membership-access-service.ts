@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { referenceSearchRange } from "../../domain/record-reference";
 import { prisma } from "../database/prisma";
 import { assertDuePayable, runSerializablePaymentTransaction } from "../payments/payment-integrity";
 import { settlePaymentInTransaction } from "../payments/payment-service";
@@ -185,6 +186,7 @@ export async function administerInitialMembership(actorId: string, raw: unknown)
 }
 
 export async function listInitialMembershipQueue(search: string) {
+  const memberReference = referenceSearchRange(search, "MEM");
   const candidates = await prisma.member.findMany({
     where: {
       status: { notIn: ["CLOSED", "DECEASED"] },
@@ -195,6 +197,7 @@ export async function listInitialMembershipQueue(search: string) {
         ? {
             OR: [
               { fullName: { contains: search, mode: "insensitive" as const } },
+              ...(memberReference ? [{ externalId: memberReference }] : []),
               ...(z.string().uuid().safeParse(search).success ? [{ externalId: search }] : []),
             ],
           }

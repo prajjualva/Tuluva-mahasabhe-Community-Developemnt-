@@ -1,5 +1,7 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
+import { useRecordQuery } from "./use-record-query";
+import { RecordQueryFeedback } from "./record-query-feedback";
 type Nominee = {
   externalId: string;
   fullName: string;
@@ -25,6 +27,8 @@ function Review({
   const endpoint = `/api/${admin ? "admin" : "coordinator"}/nominees/${nominee.externalId}`;
   const reviewBank = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
+    setBank(null);
     setBusy(true);
     try {
       const response = await fetch(`${endpoint}/bank`, {
@@ -43,6 +47,7 @@ function Review({
   };
   const decide = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     try {
@@ -118,29 +123,18 @@ function Review({
   );
 }
 export function NomineeVerificationQueue({ admin = false }: { admin?: boolean }) {
-  const [nominees, setNominees] = useState<Nominee[]>([]);
-  const [message, setMessage] = useState("");
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/${admin ? "admin" : "coordinator"}/nominees`);
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Queue unavailable");
-      setNominees(body);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Queue unavailable");
-    }
-  }, [admin]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const query = useRecordQuery<Nominee[]>(`/api/${admin ? "admin" : "coordinator"}/nominees`);
+  const nominees = query.data ?? [];
   return (
     <section>
       <h2>Nominee verification</h2>
-      <p role="status">{message}</p>
-      <button onClick={() => void load()}>Refresh nominees</button>
-      {!nominees.length && <p>No nominee submissions await verification.</p>}
+      <RecordQueryFeedback {...query} label="nominee submissions" retry={query.refresh} />
+      <button disabled={query.loading} onClick={() => void query.refresh()}>
+        Refresh nominees
+      </button>
+      {query.ready && !nominees.length && <p>No nominee submissions await verification.</p>}
       {nominees.map((nominee) => (
-        <Review key={nominee.externalId} nominee={nominee} admin={admin} done={load} />
+        <Review key={nominee.externalId} nominee={nominee} admin={admin} done={query.refresh} />
       ))}
     </section>
   );

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type DeletionRequest = {
   externalId: string;
@@ -11,27 +13,13 @@ type DeletionRequest = {
 };
 
 export function AccountDeletionQueue() {
-  const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [page, setPage] = useState(1);
-  const [loaded, setLoaded] = useState(false);
+  const query = useRecordQuery<DeletionRequest[]>(`/api/admin/account-deletion?page=${page}`);
+  const requests = query.data ?? [];
+  const loaded = query.ready;
+  const load = query.refresh;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    setLoaded(false);
-    try {
-      const response = await fetch(`/api/admin/account-deletion?page=${page}`, {
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Deletion requests could not be loaded.");
-      setRequests(await response.json());
-      setLoaded(true);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Request unavailable.");
-    }
-  }, [page]);
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   return (
     <section aria-label="Account deletion requests">
@@ -40,11 +28,8 @@ export function AccountDeletionQueue() {
         Foundation’s privacy process. Messages saved below are visible to the account owner.
       </p>
       {message && <p role="status">{message}</p>}
-      {!loaded ? (
-        <button disabled={busy} onClick={() => void load()}>
-          Reload requests
-        </button>
-      ) : requests.length ? (
+      <RecordQueryFeedback {...query} label="deletion requests" retry={load} />
+      {!loaded ? null : requests.length ? (
         requests.map((request) => (
           <article key={request.externalId}>
             <h2>{request.user.member?.fullName ?? "Account holder"}</h2>
@@ -100,7 +85,10 @@ export function AccountDeletionQueue() {
         <p>No pending deletion requests.</p>
       )}
       <div className="due-actions">
-        <button disabled={busy || page === 1} onClick={() => setPage((value) => value - 1)}>
+        <button
+          disabled={busy || !loaded || page === 1}
+          onClick={() => setPage((value) => value - 1)}
+        >
           Previous
         </button>
         <span>Page {page}</span>

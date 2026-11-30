@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type RestrictedDocument = {
   externalId: string;
@@ -62,39 +64,17 @@ const displayDate = (value: string) => new Date(value).toLocaleDateString();
  * financial compensations are executed transactionally.
  */
 export function AdminDeathSupportQueue() {
-  const [reports, setReports] = useState<AdminDeathReport[]>([]);
-  const [events, setEvents] = useState<ManagedEvent[]>([]);
+  const reportQuery = useRecordQuery<{ reports: AdminDeathReport[] }>("/api/admin/death-reports");
+  const eventQuery = useRecordQuery<{ events: ManagedEvent[] }>("/api/admin/death-events");
+  const reports = reportQuery.data?.reports ?? [];
+  const events = eventQuery.data?.events ?? [];
   const [comments, setComments] = useState<Record<string, ModerationComment[]>>({});
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState<string | null>(null);
 
   const load = async () => {
-    try {
-      const [reportsResponse, eventsResponse] = await Promise.all([
-        fetch("/api/admin/death-reports"),
-        fetch("/api/admin/death-events"),
-      ]);
-      const reportsData = (await reportsResponse.json()) as {
-        reports?: AdminDeathReport[];
-        error?: string;
-      };
-      const eventsData = (await eventsResponse.json()) as {
-        events?: ManagedEvent[];
-        error?: string;
-      };
-      if (reportsResponse.ok) setReports(reportsData.reports ?? []);
-      else setMessage(reportsData.error ?? "Sign in as an Administrator to review death reports.");
-      if (eventsResponse.ok) setEvents(eventsData.events ?? []);
-      else if (reportsResponse.ok)
-        setMessage(eventsData.error ?? "Death Support Events are temporarily unavailable.");
-    } catch {
-      setMessage("Death Support queues are temporarily unavailable.");
-    }
+    await Promise.all([reportQuery.refresh(), eventQuery.refresh()]);
   };
-
-  useEffect(() => {
-    void load();
-  }, []);
 
   const reviewReport = async (report: AdminDeathReport, decision: "APPROVE" | "REJECT") => {
     const reason = window.prompt(
@@ -388,72 +368,71 @@ export function AdminDeathSupportQueue() {
           nominee status before approval. Approval does not publish an event by itself.
         </p>
         {message && <p role="status">{message}</p>}
-        {reports.length ? (
-          reports.map((report) => (
-            <section className="queue-item" key={report.externalId}>
-              <strong>{report.member?.fullName ?? "Member not found"}</strong>
-              <p>
-                {report.status.replaceAll("_", " ")} · Eligibility: {report.eligibilityStatus}
-              </p>
-              <p>
-                Death reported on {displayDate(report.dateOfDeath)} at {report.placeOfDeath}
-              </p>
-              <p>Reporter: {report.reporterIdentity}</p>
-              {report.details && <p>{report.details}</p>}
-              {report.eligibilityReason && <p>Review note: {report.eligibilityReason}</p>}
-              <p>
-                Verified nominee: {report.verifiedNominee?.fullName ?? "Not yet verified"}
-                {report.verifiedNominee
-                  ? ` · ${report.verifiedNominee.relationship ?? "Nominee"} · ${report.verifiedNominee.status}`
-                  : ""}
-              </p>
-              <p>{report.documents.length} restricted evidence file(s) attached</p>
-              {report.documents.length > 0 && (
-                <ul>
-                  {report.documents.map((document) => (
-                    <li key={document.externalId}>
-                      {document.originalFilename} · {document.contentType} · {document.sizeBytes}{" "}
-                      bytes ·{" "}
-                      <a
-                        href={`/api/admin/death-reports/${encodeURIComponent(report.externalId)}/documents/${encodeURIComponent(document.externalId)}/download`}
-                      >
-                        Download restricted evidence
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!report.member && report.status === "ADMIN_VERIFICATION" && (
+        <RecordQueryFeedback {...reportQuery} label="death reports" retry={reportQuery.refresh} />
+        {reports.length
+          ? reports.map((report) => (
+              <section className="queue-item" key={report.externalId}>
+                <strong>{report.member?.fullName ?? "Member not found"}</strong>
+                <p>
+                  {report.status.replaceAll("_", " ")} · Eligibility: {report.eligibilityStatus}
+                </p>
+                <p>
+                  Death reported on {displayDate(report.dateOfDeath)} at {report.placeOfDeath}
+                </p>
+                <p>Reporter: {report.reporterIdentity}</p>
+                {report.details && <p>{report.details}</p>}
+                {report.eligibilityReason && <p>Review note: {report.eligibilityReason}</p>}
+                <p>
+                  Verified nominee: {report.verifiedNominee?.fullName ?? "Not yet verified"}
+                  {report.verifiedNominee
+                    ? ` · ${report.verifiedNominee.relationship ?? "Nominee"} · ${report.verifiedNominee.status}`
+                    : ""}
+                </p>
+                <p>{report.documents.length} restricted evidence file(s) attached</p>
+                {report.documents.length > 0 && (
+                  <ul>
+                    {report.documents.map((document) => (
+                      <li key={document.externalId}>
+                        {document.originalFilename} · {document.contentType} · {document.sizeBytes}{" "}
+                        bytes ·{" "}
+                        <a
+                          href={`/api/admin/death-reports/${encodeURIComponent(report.externalId)}/documents/${encodeURIComponent(document.externalId)}/download`}
+                        >
+                          Download restricted evidence
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!report.member && report.status === "ADMIN_VERIFICATION" && (
+                  <button
+                    onClick={() => void linkUnmatchedReport(report)}
+                    disabled={working === `report-${report.externalId}`}
+                  >
+                    Find and link existing member
+                  </button>
+                )}
                 <button
-                  onClick={() => void linkUnmatchedReport(report)}
-                  disabled={working === `report-${report.externalId}`}
+                  onClick={() => void reviewReport(report, "APPROVE")}
+                  disabled={
+                    working === `report-${report.externalId}` ||
+                    ["APPROVED", "REJECTED", "CANCELLED", "CLOSED"].includes(report.status)
+                  }
                 >
-                  Find and link existing member
+                  Approve report
                 </button>
-              )}
-              <button
-                onClick={() => void reviewReport(report, "APPROVE")}
-                disabled={
-                  working === `report-${report.externalId}` ||
-                  ["APPROVED", "REJECTED", "CANCELLED", "CLOSED"].includes(report.status)
-                }
-              >
-                Approve report
-              </button>
-              <button
-                onClick={() => void reviewReport(report, "REJECT")}
-                disabled={
-                  working === `report-${report.externalId}` ||
-                  ["APPROVED", "REJECTED", "CANCELLED", "CLOSED"].includes(report.status)
-                }
-              >
-                Reject with reason
-              </button>
-            </section>
-          ))
-        ) : (
-          <p>No death reports await Administrator verification.</p>
-        )}
+                <button
+                  onClick={() => void reviewReport(report, "REJECT")}
+                  disabled={
+                    working === `report-${report.externalId}` ||
+                    ["APPROVED", "REJECTED", "CANCELLED", "CLOSED"].includes(report.status)
+                  }
+                >
+                  Reject with reason
+                </button>
+              </section>
+            ))
+          : reportQuery.ready && <p>No death reports await Administrator verification.</p>}
       </article>
 
       <article>
@@ -462,72 +441,73 @@ export function AdminDeathSupportQueue() {
           Events remain historical records. Administrators can publish, edit, close, or cancel; they
           cannot permanently delete an event.
         </p>
-        {events.length ? (
-          events.map((event) => (
-            <section className="queue-item" key={event.externalId}>
-              <strong>{event.memberName}</strong>
-              <p>
-                {event.status} · {displayDate(event.dateOfDeath)} · {event.placeOfDeath}
-              </p>
-              {event.publicDetails && <p>{event.publicDetails}</p>}
-              {event.publishedAt && (
-                <p>Published: {new Date(event.publishedAt).toLocaleString()}</p>
-              )}
-              <p>Settled ₹100 contribution payments: {event.settledContributionCount ?? 0}</p>
-              {event.status === "APPROVED" && (
-                <button
-                  onClick={() => void publish(event)}
-                  disabled={working === `event-${event.externalId}`}
-                >
-                  Publish event and create contribution dues
-                </button>
-              )}
-              {event.status === "PUBLISHED" && (
-                <>
+        <RecordQueryFeedback {...eventQuery} label="support events" retry={eventQuery.refresh} />
+        {events.length
+          ? events.map((event) => (
+              <section className="queue-item" key={event.externalId}>
+                <strong>{event.memberName}</strong>
+                <p>
+                  {event.status} · {displayDate(event.dateOfDeath)} · {event.placeOfDeath}
+                </p>
+                {event.publicDetails && <p>{event.publicDetails}</p>}
+                {event.publishedAt && (
+                  <p>Published: {new Date(event.publishedAt).toLocaleString()}</p>
+                )}
+                <p>Settled ₹100 contribution payments: {event.settledContributionCount ?? 0}</p>
+                {event.status === "APPROVED" && (
                   <button
-                    onClick={() => void edit(event)}
+                    onClick={() => void publish(event)}
                     disabled={working === `event-${event.externalId}`}
                   >
-                    Edit published information
+                    Publish event and create contribution dues
                   </button>
-                  <button
-                    onClick={() => void cancel(event)}
-                    disabled={working === `event-${event.externalId}`}
-                  >
-                    Cancel event with reversal plan
-                  </button>
-                  <button
-                    onClick={() => void close(event)}
-                    disabled={working === `event-${event.externalId}`}
-                  >
-                    Close event
-                  </button>
-                </>
-              )}
-              {(event.status === "PUBLISHED" || event.status === "CLOSED") && (
-                <>
-                  <button type="button" onClick={() => void loadComments(event.externalId)}>
-                    Review condolences
-                  </button>
-                  {comments[event.externalId]?.map((comment) => (
-                    <div className="comment" key={comment.externalId}>
-                      <strong>{comment.authorName}</strong>
-                      <p>{comment.body}</p>
-                      <button
-                        onClick={() => void moderateComment(event.externalId, comment.externalId)}
-                        disabled={working === `comment-${comment.externalId}`}
-                      >
-                        Moderate comment
-                      </button>
-                    </div>
-                  ))}
-                </>
-              )}
-            </section>
-          ))
-        ) : (
-          <p>No approved or published Death Support Events are awaiting management.</p>
-        )}
+                )}
+                {event.status === "PUBLISHED" && (
+                  <>
+                    <button
+                      onClick={() => void edit(event)}
+                      disabled={working === `event-${event.externalId}`}
+                    >
+                      Edit published information
+                    </button>
+                    <button
+                      onClick={() => void cancel(event)}
+                      disabled={working === `event-${event.externalId}`}
+                    >
+                      Cancel event with reversal plan
+                    </button>
+                    <button
+                      onClick={() => void close(event)}
+                      disabled={working === `event-${event.externalId}`}
+                    >
+                      Close event
+                    </button>
+                  </>
+                )}
+                {(event.status === "PUBLISHED" || event.status === "CLOSED") && (
+                  <>
+                    <button type="button" onClick={() => void loadComments(event.externalId)}>
+                      Review condolences
+                    </button>
+                    {comments[event.externalId]?.map((comment) => (
+                      <div className="comment" key={comment.externalId}>
+                        <strong>{comment.authorName}</strong>
+                        <p>{comment.body}</p>
+                        <button
+                          onClick={() => void moderateComment(event.externalId, comment.externalId)}
+                          disabled={working === `comment-${comment.externalId}`}
+                        >
+                          Moderate comment
+                        </button>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </section>
+            ))
+          : eventQuery.ready && (
+              <p>No approved or published Death Support Events are awaiting management.</p>
+            )}
       </article>
     </>
   );

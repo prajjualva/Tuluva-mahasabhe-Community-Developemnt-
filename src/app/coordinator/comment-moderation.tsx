@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type AssignedEvent = {
   externalId: string;
@@ -17,25 +19,11 @@ type Condolence = {
 
 /** Active Coordinators can only review condolences for events assigned to them. */
 export function CoordinatorCommentModeration() {
-  const [events, setEvents] = useState<AssignedEvent[]>([]);
+  const query = useRecordQuery<{ events: AssignedEvent[] }>("/api/coordinator/death-events");
+  const events = query.data?.events ?? [];
   const [comments, setComments] = useState<Record<string, Condolence[]>>({});
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState<string | null>(null);
-
-  const loadEvents = async () => {
-    try {
-      const response = await fetch("/api/coordinator/death-events");
-      const data = (await response.json()) as { events?: AssignedEvent[]; error?: string };
-      if (response.ok) setEvents(data.events ?? []);
-      else setMessage(data.error ?? "Assigned Death Support Events are unavailable.");
-    } catch {
-      setMessage("Assigned Death Support Events are unavailable.");
-    }
-  };
-
-  useEffect(() => {
-    void loadEvents();
-  }, []);
 
   const loadComments = async (eventExternalId: string) => {
     try {
@@ -86,36 +74,37 @@ export function CoordinatorCommentModeration() {
         recorded for every moderation action.
       </p>
       {message && <p role="status">{message}</p>}
-      {events.length ? (
-        events.map((event) => (
-          <section className="queue-item" key={event.externalId}>
-            <strong>{event.memberName}</strong>
-            <p>
-              {new Date(event.dateOfDeath).toLocaleDateString()} · {event.placeOfDeath}
-            </p>
-            <button onClick={() => void loadComments(event.externalId)}>
-              Review published condolences
-            </button>
-            {comments[event.externalId]?.length === 0 && <p>No published condolences to review.</p>}
-            {comments[event.externalId]?.map((comment) => (
-              <div className="comment" key={comment.externalId}>
-                <strong>{comment.authorName}</strong>
-                <p>{comment.body}</p>
-                <small>{new Date(comment.createdAt).toLocaleString()}</small>
-                <br />
-                <button
-                  onClick={() => void moderate(event.externalId, comment.externalId)}
-                  disabled={working === comment.externalId}
-                >
-                  {working === comment.externalId ? "Moderating…" : "Moderate comment"}
-                </button>
-              </div>
-            ))}
-          </section>
-        ))
-      ) : (
-        <p>No assigned published Death Support Events need moderation.</p>
-      )}
+      <RecordQueryFeedback {...query} label="assigned support events" retry={query.refresh} />
+      {events.length
+        ? events.map((event) => (
+            <section className="queue-item" key={event.externalId}>
+              <strong>{event.memberName}</strong>
+              <p>
+                {new Date(event.dateOfDeath).toLocaleDateString()} · {event.placeOfDeath}
+              </p>
+              <button onClick={() => void loadComments(event.externalId)}>
+                Review published condolences
+              </button>
+              {comments[event.externalId]?.length === 0 && (
+                <p>No published condolences to review.</p>
+              )}
+              {comments[event.externalId]?.map((comment) => (
+                <div className="comment" key={comment.externalId}>
+                  <strong>{comment.authorName}</strong>
+                  <p>{comment.body}</p>
+                  <small>{new Date(comment.createdAt).toLocaleString()}</small>
+                  <br />
+                  <button
+                    onClick={() => void moderate(event.externalId, comment.externalId)}
+                    disabled={working === comment.externalId}
+                  >
+                    {working === comment.externalId ? "Moderating…" : "Moderate comment"}
+                  </button>
+                </div>
+              ))}
+            </section>
+          ))
+        : query.ready && <p>No assigned published Death Support Events need moderation.</p>}
     </article>
   );
 }

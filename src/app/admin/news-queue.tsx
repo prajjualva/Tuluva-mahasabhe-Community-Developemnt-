@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type News = {
   externalId: string;
@@ -21,23 +23,15 @@ type Comment = {
 };
 
 export function AdminNewsQueue() {
-  const [news, setNews] = useState<News[]>([]);
+  const query = useRecordQuery<{ news: News[] }>("/api/admin/news");
+  const news = query.data?.news ?? [];
+  const load = query.refresh;
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState("");
-
-  const load = async () => {
-    const response = await fetch("/api/admin/news");
-    const data = (await response.json()) as { news?: News[]; error?: string };
-    if (response.ok) setNews(data.news ?? []);
-    else setMessage(data.error ?? "Foundation news is unavailable");
-  };
-  useEffect(() => {
-    void load();
-  }, []);
 
   const create = async () => {
     setWorking("create");
@@ -163,90 +157,89 @@ export function AdminNewsQueue() {
           {working === "create" ? "Submitting…" : "Submit Foundation news"}
         </button>
       </p>
-      {news.length ? (
-        news.map((item) => (
-          <article key={item.externalId}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-            <p>
-              Status: <strong>{item.status}</strong>
-            </p>
-            {(item.status === "PENDING_APPROVAL" || item.status === "PUBLISHED") && (
-              <textarea
-                aria-label={`Reason for ${item.title}`}
-                maxLength={1000}
-                placeholder="Reason required for rejection or archive"
-                value={reasons[item.externalId] ?? ""}
-                onChange={(event) =>
-                  setReasons((current) => ({ ...current, [item.externalId]: event.target.value }))
-                }
-              />
-            )}
-            {item.status === "PENDING_APPROVAL" && (
+      <RecordQueryFeedback {...query} label="community news" retry={load} />
+      {news.length
+        ? news.map((item) => (
+            <article key={item.externalId}>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
               <p>
-                <button
-                  disabled={working === `approve:${item.externalId}`}
-                  onClick={() => void action(item.externalId, "approve")}
-                >
-                  Approve and publish
-                </button>
-                <button
-                  disabled={working === `reject:${item.externalId}`}
-                  onClick={() => void action(item.externalId, "reject")}
-                >
-                  Reject
-                </button>
+                Status: <strong>{item.status}</strong>
               </p>
-            )}
-            {item.status === "PUBLISHED" && (
-              <>
+              {(item.status === "PENDING_APPROVAL" || item.status === "PUBLISHED") && (
+                <textarea
+                  aria-label={`Reason for ${item.title}`}
+                  maxLength={1000}
+                  placeholder="Reason required for rejection or archive"
+                  value={reasons[item.externalId] ?? ""}
+                  onChange={(event) =>
+                    setReasons((current) => ({ ...current, [item.externalId]: event.target.value }))
+                  }
+                />
+              )}
+              {item.status === "PENDING_APPROVAL" && (
                 <p>
                   <button
-                    disabled={working === `archive:${item.externalId}`}
-                    onClick={() => void action(item.externalId, "archive")}
+                    disabled={working === `approve:${item.externalId}`}
+                    onClick={() => void action(item.externalId, "approve")}
                   >
-                    Archive
+                    Approve and publish
                   </button>
                   <button
-                    disabled={working === `comments:${item.externalId}`}
-                    onClick={() => void loadComments(item.externalId)}
+                    disabled={working === `reject:${item.externalId}`}
+                    onClick={() => void action(item.externalId, "reject")}
                   >
-                    Moderate comments
+                    Reject
                   </button>
                 </p>
-                {comments[item.externalId]?.map((comment) => (
-                  <section className="comment" key={comment.externalId}>
-                    <strong>{comment.authorName}</strong>
-                    <p>{comment.body}</p>
-                    <textarea
-                      aria-label={`Moderation reason for ${comment.authorName}`}
-                      maxLength={1000}
-                      value={reasons[comment.externalId] ?? ""}
-                      onChange={(event) =>
-                        setReasons((current) => ({
-                          ...current,
-                          [comment.externalId]: event.target.value,
-                        }))
-                      }
-                    />
+              )}
+              {item.status === "PUBLISHED" && (
+                <>
+                  <p>
                     <button
-                      disabled={
-                        working === `moderate:${comment.externalId}` ||
-                        comment.status === "MODERATED"
-                      }
-                      onClick={() => void moderateComment(item.externalId, comment.externalId)}
+                      disabled={working === `archive:${item.externalId}`}
+                      onClick={() => void action(item.externalId, "archive")}
                     >
-                      {comment.status === "MODERATED" ? "Already moderated" : "Moderate comment"}
+                      Archive
                     </button>
-                  </section>
-                ))}
-              </>
-            )}
-          </article>
-        ))
-      ) : (
-        <p>No Foundation-wide news has been submitted.</p>
-      )}
+                    <button
+                      disabled={working === `comments:${item.externalId}`}
+                      onClick={() => void loadComments(item.externalId)}
+                    >
+                      Moderate comments
+                    </button>
+                  </p>
+                  {comments[item.externalId]?.map((comment) => (
+                    <section className="comment" key={comment.externalId}>
+                      <strong>{comment.authorName}</strong>
+                      <p>{comment.body}</p>
+                      <textarea
+                        aria-label={`Moderation reason for ${comment.authorName}`}
+                        maxLength={1000}
+                        value={reasons[comment.externalId] ?? ""}
+                        onChange={(event) =>
+                          setReasons((current) => ({
+                            ...current,
+                            [comment.externalId]: event.target.value,
+                          }))
+                        }
+                      />
+                      <button
+                        disabled={
+                          working === `moderate:${comment.externalId}` ||
+                          comment.status === "MODERATED"
+                        }
+                        onClick={() => void moderateComment(item.externalId, comment.externalId)}
+                      >
+                        {comment.status === "MODERATED" ? "Already moderated" : "Moderate comment"}
+                      </button>
+                    </section>
+                  ))}
+                </>
+              )}
+            </article>
+          ))
+        : query.ready && <p>No Foundation-wide news has been submitted.</p>}
     </section>
   );
 }

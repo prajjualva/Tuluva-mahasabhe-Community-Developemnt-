@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { readRecord } from "../components/read-record";
+import { paymentPurposeLabel } from "../member/payment-feedback";
+import { readableRecordLabel } from "../components/record-label";
 
 type Due = {
   externalId: string;
@@ -78,11 +80,11 @@ export function CoordinatorCashCollection() {
         members.map((member) => (
           <section key={member.externalId}>
             <strong>{member.fullName}</strong>
-            <p>{member.status}</p>
+            <p>{readableRecordLabel(member.status)}</p>
             {member.dues.length ? (
               member.dues.map((due) => (
                 <div key={due.externalId}>
-                  {due.purpose} · {rupees(due.amountPaise)}{" "}
+                  {paymentPurposeLabel(due.purpose)} · {rupees(due.amountPaise)}{" "}
                   <button disabled={busy} onClick={() => recordCollection(member, due, "CASH")}>
                     Record cash received
                   </button>

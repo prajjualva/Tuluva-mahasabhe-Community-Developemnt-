@@ -1,7 +1,9 @@
 "use client";
 import { RestrictedBankReview } from "../components/restricted-bank-review";
 
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type Readiness = {
   eventVerified: boolean;
@@ -94,7 +96,9 @@ const amount = (paise: number) =>
  * neither bank-account material nor opaque document-storage keys reach this UI.
  */
 export function AdminSupportPaymentQueue() {
-  const [cases, setCases] = useState<SupportCase[]>([]);
+  const query = useRecordQuery<{ cases: SupportCase[] }>("/api/admin/support-cases");
+  const cases = query.data?.cases ?? [];
+  const commandLock = useRef(false);
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState<string | null>(null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
@@ -105,30 +109,14 @@ export function AdminSupportPaymentQueue() {
   const setValue = (caseId: string, field: string, next: string) =>
     setInputs((current) => ({ ...current, [`${caseId}:${field}`]: next }));
 
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/admin/support-cases", { cache: "no-store" });
-      const data = (await response.json()) as { cases?: SupportCase[]; error?: string };
-      if (!response.ok) {
-        setMessage(data.error ?? "Sign in as an Administrator to view this queue.");
-        return;
-      }
-      setCases(data.cases ?? []);
-    } catch {
-      setMessage("The support-payment queue is temporarily unavailable.");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const post = async (
     action: string,
     endpoint: string,
     body: Record<string, unknown>,
     success: string,
   ) => {
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     setWorking(action);
     try {
       const response = await fetch(endpoint, {
@@ -142,10 +130,11 @@ export function AdminSupportPaymentQueue() {
         return;
       }
       setMessage(data.message ?? data.outcome ?? success);
-      await load();
+      await query.refresh();
     } catch {
       setMessage("The request could not be completed. Please try again.");
     } finally {
+      commandLock.current = false;
       setWorking(null);
     }
   };
@@ -234,7 +223,8 @@ export function AdminSupportPaymentQueue() {
         disputes, and the fixed payout amount.
       </p>
       {message && <p role="status">{message}</p>}
-      {cases.length === 0 ? (
+      <RecordQueryFeedback {...query} label="support cases" retry={query.refresh} />
+      {query.ready && cases.length === 0 ? (
         <p>No Community Support cases are awaiting Administrator action.</p>
       ) : (
         cases.map((supportCase) => {

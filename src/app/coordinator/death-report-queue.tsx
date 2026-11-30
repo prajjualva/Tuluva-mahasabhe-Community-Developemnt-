@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type DeathReport = {
   externalId: string;
@@ -20,26 +22,15 @@ type DeathReport = {
 
 /** Queue for active Coordinators; server authorization limits it to their scope. */
 export function CoordinatorDeathReportQueue() {
-  const [reports, setReports] = useState<DeathReport[]>([]);
+  const query = useRecordQuery<{ reports: DeathReport[] }>("/api/coordinator/death-reports");
+  const reports = query.data?.reports ?? [];
+  const commandLock = useRef(false);
   const [message, setMessage] = useState("");
   const [workingId, setWorkingId] = useState<string | null>(null);
 
-  const load = async () => {
-    try {
-      const response = await fetch("/api/coordinator/death-reports");
-      const data = (await response.json()) as { reports?: DeathReport[]; error?: string };
-      if (response.ok) setReports(data.reports ?? []);
-      else setMessage(data.error ?? "Sign in as an active Coordinator to review death reports.");
-    } catch {
-      setMessage("Death reports are temporarily unavailable.");
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
-
   const confirm = async (externalId: string) => {
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     setWorkingId(externalId);
     try {
       const response = await fetch(
@@ -52,10 +43,11 @@ export function CoordinatorDeathReportQueue() {
           ? "Coordinator confirmation recorded. The report is now in Administrator verification."
           : (data.error ?? "Confirmation was denied."),
       );
-      await load();
+      await query.refresh();
     } catch {
       setMessage("Confirmation could not be recorded. Please try again.");
     } finally {
+      commandLock.current = false;
       setWorkingId(null);
     }
   };
@@ -68,6 +60,7 @@ export function CoordinatorDeathReportQueue() {
         Support Event is approved or published.
       </p>
       {message && <p role="status">{message}</p>}
+      <RecordQueryFeedback {...query} label="death reports" retry={query.refresh} />
       {reports.length ? (
         reports.map((report) => (
           <section className="queue-item" key={report.externalId}>
@@ -107,17 +100,16 @@ export function CoordinatorDeathReportQueue() {
             <button
               onClick={() => void confirm(report.externalId)}
               disabled={
-                workingId === report.externalId ||
-                (report.status !== undefined && report.status !== "REPORTED")
+                workingId !== null || (report.status !== undefined && report.status !== "REPORTED")
               }
             >
               {workingId === report.externalId ? "Confirming…" : "Confirm and send to Admin"}
             </button>
           </section>
         ))
-      ) : (
+      ) : query.ready ? (
         <p>No death reports await your confirmation.</p>
-      )}
+      ) : null}
     </article>
   );
 }

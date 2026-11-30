@@ -1,5 +1,8 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
+import { RecordReference } from "../components/record-reference";
 
 type Entry = {
   externalId: string;
@@ -30,32 +33,24 @@ type Ledger = {
 const money = (value: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value / 100);
 export function AdminFoundationLedger() {
-  const [data, setData] = useState<Ledger>({ total: 0, entries: [], totals: [], adjustments: [] });
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("");
+  const query = useRecordQuery<Ledger>(
+    `/api/admin/ledger?page=${page}&purpose=${encodeURIComponent(filter)}`,
+  );
+  const data = query.data ?? { total: 0, entries: [], totals: [], adjustments: [] };
+  const load = query.refresh;
+  const commandLock = useRef(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState("");
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(
-        `/api/admin/ledger?page=${page}&purpose=${encodeURIComponent(filter)}`,
-      );
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Cannot load ledger");
-      setData(body);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Cannot load ledger");
-    }
-  }, [page, filter]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   useEffect(() => {
     setKey(crypto.randomUUID());
   }, []);
   const requestAdjustment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (commandLock.current || !key || !query.ready) return;
+    commandLock.current = true;
     const element = event.currentTarget;
     const form = new FormData(element);
     const payload = new FormData();
@@ -87,11 +82,14 @@ export function AdminFoundationLedger() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Request failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
   const decide = async (event: FormEvent<HTMLFormElement>, adjustmentId: string) => {
     event.preventDefault();
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     try {
@@ -110,6 +108,7 @@ export function AdminFoundationLedger() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Decision failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
@@ -117,6 +116,7 @@ export function AdminFoundationLedger() {
     <article>
       <h2>Foundation Ledger</h2>
       <p role="status">{message}</p>
+      <RecordQueryFeedback {...query} label="Foundation Ledger" retry={load} />
       <div className="grid">
         {data.totals.map((total) => (
           <section key={total.direction}>
@@ -136,7 +136,7 @@ export function AdminFoundationLedger() {
           Filter by purpose
           <input name="search" maxLength={200} />
         </label>
-        <button>Search ledger</button>
+        <button disabled={busy}>Search ledger</button>
       </form>
       <div className="table-scroll">
         <table>
@@ -157,7 +157,13 @@ export function AdminFoundationLedger() {
                   <br />
                   {entry.actor?.name ?? "System"}
                   <br />
-                  {entry.actor?.externalId}
+                  {entry.actor && (
+                    <RecordReference
+                      kind="ACC"
+                      externalId={entry.actor.externalId}
+                      label="Account"
+                    />
+                  )}
                 </td>
                 <td>
                   {entry.purpose}
@@ -179,21 +185,28 @@ export function AdminFoundationLedger() {
           </tbody>
         </table>
       </div>
-      {!data.entries.length && <p>No ledger entries match this search.</p>}
-      <button disabled={page === 1} onClick={() => setPage((value) => value - 1)}>
+      {query.ready && !data.entries.length && <p>No ledger entries match this search.</p>}
+      <button
+        disabled={busy || !query.ready || page === 1}
+        onClick={() => setPage((value) => value - 1)}
+      >
         Previous
       </button>
       <span>
         {" "}
-        Page {page} · {data.total} entries{" "}
+        Page {page}
+        {query.ready ? ` · ${data.total} entries` : ""}{" "}
       </span>
-      <button disabled={page * 50 >= data.total} onClick={() => setPage((value) => value + 1)}>
+      <button
+        disabled={busy || !query.ready || page * 50 >= data.total}
+        onClick={() => setPage((value) => value + 1)}
+      >
         Next
       </button>
       <details>
         <summary>Request an operational debit adjustment</summary>
         <form onSubmit={requestAdjustment}>
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || !query.ready}>
             <label>
               Amount (₹)
               <input name="amount" inputMode="decimal" required />

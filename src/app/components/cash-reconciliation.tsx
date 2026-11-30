@@ -1,5 +1,8 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useRecordQuery } from "./use-record-query";
+import { RecordQueryFeedback } from "./record-query-feedback";
+import { RecordReference } from "./record-reference";
 
 type Collection = {
   externalId: string;
@@ -38,8 +41,11 @@ function DepositReview({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const commandLock = useRef(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (commandLock.current) return;
+    commandLock.current = true;
     const form = new FormData(event.currentTarget);
     const approved = form.get("decision") === "verify";
     setBusy(true);
@@ -67,6 +73,7 @@ function DepositReview({
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Request failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
@@ -103,27 +110,16 @@ function DepositReview({
 }
 
 export function CashReconciliation({ admin = false }: { admin?: boolean }) {
-  const [data, setData] = useState<Overview>({ collections: [], deposits: [] });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [key, setKey] = useState("");
   const endpoint = admin ? "/api/admin/cash-deposits" : "/api/member/cash-remittances";
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(endpoint);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not load remittances");
-      setData(result);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load remittances");
-    } finally {
-      setLoading(false);
-    }
-  }, [endpoint]);
+  const query = useRecordQuery<Overview>(endpoint);
+  const data = query.data ?? { collections: [], deposits: [] };
+  const load = query.refresh;
+  const commandLock = useRef(false);
   useEffect(() => {
     setKey(crypto.randomUUID());
-    void load();
     const refresh = () => {
       void load();
     };
@@ -136,6 +132,8 @@ export function CashReconciliation({ admin = false }: { admin?: boolean }) {
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (commandLock.current || !query.ready || !key) return;
+    commandLock.current = true;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const upload = new FormData();
@@ -165,6 +163,7 @@ export function CashReconciliation({ admin = false }: { admin?: boolean }) {
         error instanceof Error ? error.message : "Submission failed. Retry with the same details.",
       );
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   };
@@ -178,13 +177,14 @@ export function CashReconciliation({ admin = false }: { admin?: boolean }) {
         Collections remain pending until Foundation Admin verifies the remittance. Shortfalls must
         be resolved within 30 days.
       </p>
-      <p role="status">{loading ? "Loading remittances…" : message}</p>
-      <button type="button" disabled={busy || loading} onClick={() => void load()}>
+      <p role="status">{message}</p>
+      <RecordQueryFeedback {...query} label="remittances" retry={load} />
+      <button type="button" disabled={busy || query.loading} onClick={() => void load()}>
         Refresh remittances
       </button>
       {!admin && (
         <form onSubmit={submit}>
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || !query.ready}>
             <legend>Submit Foundation deposit evidence</legend>
             {open
               .filter((item) => !item.awaitingDepositReview)
@@ -218,7 +218,7 @@ export function CashReconciliation({ admin = false }: { admin?: boolean }) {
         </form>
       )}
       <h3>Outstanding collections</h3>
-      {!open.length && <p>No outstanding collections.</p>}
+      {query.ready && !open.length && <p>No outstanding collections.</p>}
       {open.map((item) => (
         <section key={item.externalId}>
           <strong>{item.receiptNumber}</strong>
@@ -236,14 +236,14 @@ export function CashReconciliation({ admin = false }: { admin?: boolean }) {
         </section>
       ))}
       <h3>Submitted deposits</h3>
-      {!data.deposits.length && <p>No deposits submitted.</p>}
+      {query.ready && !data.deposits.length && <p>No deposits submitted.</p>}
       {data.deposits.map((deposit) => (
         <section key={deposit.externalId}>
           <strong>{deposit.bankReference}</strong>
           <p>
             {money(deposit.amountPaise)} · {deposit.status}
           </p>
-          <p>Deposit reference: {deposit.externalId}</p>
+          <RecordReference kind="DEP" externalId={deposit.externalId} label="Deposit" />
           <a href={`${endpoint}/${deposit.externalId}/evidence`}>Download remittance evidence</a>
           {admin && deposit.status === "PENDING" ? (
             <DepositReview deposit={deposit} onComplete={onComplete} />

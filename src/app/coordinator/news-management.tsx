@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 
 type News = {
   externalId: string;
@@ -19,7 +21,9 @@ type Comment = {
 };
 
 export function CoordinatorNewsManagement() {
-  const [news, setNews] = useState<News[]>([]);
+  const query = useRecordQuery<{ news: News[] }>("/api/coordinator/news");
+  const news = query.data?.news ?? [];
+  const load = query.refresh;
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -29,17 +33,6 @@ export function CoordinatorNewsManagement() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState("");
-
-  const load = async () => {
-    const response = await fetch("/api/coordinator/news");
-    const data = (await response.json()) as { news?: News[]; error?: string };
-    if (response.ok) setNews(data.news ?? []);
-    else setMessage(data.error ?? "Coordinator news is unavailable");
-  };
-
-  useEffect(() => {
-    void load();
-  }, []);
 
   const createNews = async () => {
     setWorking("create");
@@ -199,74 +192,73 @@ export function CoordinatorNewsManagement() {
           </button>
         )}
       </p>
-      {news.length ? (
-        news.map((item) => (
-          <article key={item.externalId}>
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-            <p>
-              Status: <strong>{item.status}</strong>
-            </p>
-            {item.status === "DRAFT" && (
-              <>
-                <button
-                  onClick={() => {
-                    setEditingId(item.externalId);
-                    setTitle(item.title);
-                    setBody(item.body);
-                  }}
-                >
-                  Edit draft
-                </button>
-                <button
-                  disabled={working === `publish:${item.externalId}`}
-                  onClick={() => void publishDraft(item.externalId)}
-                >
-                  Publish draft
-                </button>
-              </>
-            )}
-            {item.status === "PUBLISHED" && (
-              <>
-                <button
-                  disabled={working === `comments:${item.externalId}`}
-                  onClick={() => void loadComments(item.externalId)}
-                >
-                  Moderate comments
-                </button>
-                {comments[item.externalId]?.map((comment) => (
-                  <section className="comment" key={comment.externalId}>
-                    <strong>{comment.authorName}</strong>
-                    <p>{comment.body}</p>
-                    <textarea
-                      aria-label={`Moderation reason for ${comment.authorName}`}
-                      maxLength={1000}
-                      value={reasons[comment.externalId] ?? ""}
-                      onChange={(event) =>
-                        setReasons((current) => ({
-                          ...current,
-                          [comment.externalId]: event.target.value,
-                        }))
-                      }
-                    />
-                    <button
-                      disabled={
-                        working === `moderate:${comment.externalId}` ||
-                        comment.status === "MODERATED"
-                      }
-                      onClick={() => void moderate(item.externalId, comment.externalId)}
-                    >
-                      {comment.status === "MODERATED" ? "Already moderated" : "Moderate comment"}
-                    </button>
-                  </section>
-                ))}
-              </>
-            )}
-          </article>
-        ))
-      ) : (
-        <p>No Coordinator news has been created yet.</p>
-      )}
+      <RecordQueryFeedback {...query} label="community news" retry={load} />
+      {news.length
+        ? news.map((item) => (
+            <article key={item.externalId}>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+              <p>
+                Status: <strong>{item.status}</strong>
+              </p>
+              {item.status === "DRAFT" && (
+                <>
+                  <button
+                    onClick={() => {
+                      setEditingId(item.externalId);
+                      setTitle(item.title);
+                      setBody(item.body);
+                    }}
+                  >
+                    Edit draft
+                  </button>
+                  <button
+                    disabled={working === `publish:${item.externalId}`}
+                    onClick={() => void publishDraft(item.externalId)}
+                  >
+                    Publish draft
+                  </button>
+                </>
+              )}
+              {item.status === "PUBLISHED" && (
+                <>
+                  <button
+                    disabled={working === `comments:${item.externalId}`}
+                    onClick={() => void loadComments(item.externalId)}
+                  >
+                    Moderate comments
+                  </button>
+                  {comments[item.externalId]?.map((comment) => (
+                    <section className="comment" key={comment.externalId}>
+                      <strong>{comment.authorName}</strong>
+                      <p>{comment.body}</p>
+                      <textarea
+                        aria-label={`Moderation reason for ${comment.authorName}`}
+                        maxLength={1000}
+                        value={reasons[comment.externalId] ?? ""}
+                        onChange={(event) =>
+                          setReasons((current) => ({
+                            ...current,
+                            [comment.externalId]: event.target.value,
+                          }))
+                        }
+                      />
+                      <button
+                        disabled={
+                          working === `moderate:${comment.externalId}` ||
+                          comment.status === "MODERATED"
+                        }
+                        onClick={() => void moderate(item.externalId, comment.externalId)}
+                      >
+                        {comment.status === "MODERATED" ? "Already moderated" : "Moderate comment"}
+                      </button>
+                    </section>
+                  ))}
+                </>
+              )}
+            </article>
+          ))
+        : query.ready && <p>No Coordinator news has been created yet.</p>}
     </section>
   );
 }

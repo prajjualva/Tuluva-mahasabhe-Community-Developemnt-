@@ -1,5 +1,8 @@
 "use client";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { useRecordQuery } from "./use-record-query";
+import { RecordQueryFeedback } from "./record-query-feedback";
+import { paymentPurposeLabel } from "../member/payment-feedback";
 type Waiver = {
   externalId: string;
   status: string;
@@ -9,38 +12,17 @@ type Waiver = {
 };
 export function DueWaivers({ admin = false }: { admin?: boolean }) {
   const path = admin ? "/api/admin/waivers" : "/api/coordinator/waivers";
-  const [requests, setRequests] = useState<Waiver[]>([]),
-    [message, setMessage] = useState(""),
+  const query = useRecordQuery<{ requests: Waiver[] }>(path);
+  const requests = query.data?.requests ?? [];
+  const load = query.refresh;
+  const commandLock = useRef(false);
+  const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [key, setKey] = useState("");
-  async function load() {
-    try {
-      const result = await fetch(path);
-      const data = await result.json();
-      if (!result.ok) throw new Error(data.error);
-      setRequests(data.requests);
-    } catch {
-      setMessage("Waiver requests could not be loaded.");
-    }
-  }
-  useEffect(() => {
-    let mounted = true;
-    void fetch(path)
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        if (mounted) setRequests(data.requests);
-      })
-      .catch(() => {
-        if (mounted) setMessage("Waiver requests could not be loaded.");
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [path]);
   async function request(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     setBusy(true);
     setMessage("");
     const form = event.currentTarget;
@@ -66,12 +48,14 @@ export function DueWaivers({ admin = false }: { admin?: boolean }) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Request failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   }
   async function decide(item: Waiver, approved: boolean, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     const reason = new FormData(event.currentTarget).get("reason");
     setBusy(true);
     try {
@@ -87,6 +71,7 @@ export function DueWaivers({ admin = false }: { admin?: boolean }) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Decision failed");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   }
@@ -113,14 +98,15 @@ export function DueWaivers({ admin = false }: { admin?: boolean }) {
               onChange={() => setKey("")}
             />
           </label>
-          <button disabled={busy}>Request Admin waiver</button>
+          <button disabled={busy || !query.ready}>Request Admin waiver</button>
         </form>
       )}
       {message && <p role="status">{message}</p>}
+      <RecordQueryFeedback {...query} label="waiver requests" retry={load} />
       {requests.map((item) => (
         <section key={item.externalId}>
           <h3>
-            {item.due.member.fullName} · {item.due.purpose}
+            {item.due.member.fullName} · {paymentPurposeLabel(item.due.purpose)}
           </h3>
           <p>
             ₹{(item.due.amountPaise / 100).toFixed(2)} · {item.status}
@@ -149,7 +135,7 @@ export function DueWaivers({ admin = false }: { admin?: boolean }) {
           )}
         </section>
       ))}
-      {!requests.length && <p>No waiver requests to display.</p>}
+      {query.ready && !requests.length && <p>No waiver requests to display.</p>}
     </article>
   );
 }

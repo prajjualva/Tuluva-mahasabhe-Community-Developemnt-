@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 type Overview = {
   totalMembers: number;
   members: Record<string, number>;
@@ -28,31 +29,15 @@ const tasks: [string, string, string][] = [
   ["operationalAdjustments", "Operational adjustments", "ledger"],
 ];
 export function AdminOverview() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [message, setMessage] = useState("");
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/admin/dashboard");
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Dashboard unavailable");
-      setData(body);
-      setMessage("");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Dashboard unavailable");
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const query = useRecordQuery<Overview>("/api/admin/dashboard");
+  const data = query.data;
   return (
     <section aria-label="Foundation operations summary">
-      <p role="status">
-        {message ||
-          (!data
-            ? "Loading Foundation activity…"
-            : `Updated ${new Date(data.generatedAt).toLocaleString("en-IN")}`)}
-      </p>
-      <button onClick={() => void load()}>Refresh dashboard</button>
+      <RecordQueryFeedback {...query} label="Foundation activity" retry={query.refresh} />
+      {data && <p role="status">Updated {new Date(data.generatedAt).toLocaleString("en-IN")}</p>}
+      <button disabled={query.loading} onClick={() => void query.refresh()}>
+        Refresh dashboard
+      </button>
       {data && (
         <>
           <div className="grid">

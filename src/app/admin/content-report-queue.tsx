@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { useRecordQuery } from "../components/use-record-query";
+import { RecordQueryFeedback } from "../components/record-query-feedback";
 type Report = {
   externalId: string;
   kind: string;
@@ -8,30 +10,16 @@ type Report = {
   comment: { body: string; status: string } | null;
 };
 export function ContentReportQueue() {
-  const [reports, setReports] = useState<Report[]>([]);
+  const query = useRecordQuery<{ reports: Report[] }>("/api/admin/content-reports");
+  const reports = query.data?.reports ?? [];
+  const load = query.refresh;
+  const commandLock = useRef(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
-  async function load() {
-    setLoading(true);
-    try {
-      const r = await fetch("/api/admin/content-reports");
-      const data = await r.json();
-      if (!r.ok) throw Error();
-      setReports(data.reports);
-      setLoaded(true);
-    } catch {
-      setMessage("Reports could not be loaded. Retry below.");
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
   async function review(reportExternalId: string, decision: "REMOVED" | "DISMISSED") {
+    if (commandLock.current || !query.ready) return;
+    commandLock.current = true;
     setBusy(true);
     try {
       const r = await fetch("/api/admin/content-reports", {
@@ -49,6 +37,7 @@ export function ContentReportQueue() {
     } catch {
       setMessage("Decision could not be saved. Retry below.");
     } finally {
+      commandLock.current = false;
       setBusy(false);
     }
   }
@@ -59,12 +48,12 @@ export function ContentReportQueue() {
         Review reports promptly. Keep the reporter’s identity private. Removal affects all readers;
         dismissal leaves the comment visible.
       </p>
-      <button onClick={() => void load()} disabled={busy || loading}>
+      <button onClick={() => void load()} disabled={busy || query.loading}>
         Refresh reports
       </button>
       {message && <p role="status">{message}</p>}
-      {loading && <p role="status">Loading reports…</p>}
-      {loaded && !loading && !reports.length && <p>No reports awaiting review.</p>}
+      <RecordQueryFeedback {...query} label="reported comments" retry={load} />
+      {query.ready && !reports.length && <p>No reports awaiting review.</p>}
       {reports.map((report) => (
         <section className="queue-item" key={report.externalId}>
           <p className="eyebrow">

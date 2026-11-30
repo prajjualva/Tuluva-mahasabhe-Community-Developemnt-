@@ -1,5 +1,6 @@
 "use client";
 import { RecordReference } from "../../components/record-reference";
+import { readableRecordLabel } from "../../components/record-label";
 import { shortReceiptReference } from "../../../domain/record-reference";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -342,7 +343,11 @@ export function MemberPortal({ section }: { section: string }) {
 
   return (
     <main aria-busy={busy}>
-      <fieldset className="portal-content" disabled={busy} aria-label="Member services">
+      <fieldset
+        className="portal-content"
+        disabled={busy || (hasFinancialRecords && loading)}
+        aria-label="Member services"
+      >
         <h1>{pageCopy[section]?.[0] ?? "Member services"}</h1>
         {pageCopy[section]?.[1] && <p className="page-description">{pageCopy[section][1]}</p>}
         {message && (
@@ -406,7 +411,13 @@ export function MemberPortal({ section }: { section: string }) {
             <h2>Membership</h2>
             <p>
               Status:{" "}
-              <strong>{membership?.status ?? (loading ? "Loading…" : "Unavailable")}</strong>
+              <strong>
+                {membership
+                  ? readableRecordLabel(membership.status)
+                  : loading
+                    ? "Loading…"
+                    : "Unavailable"}
+              </strong>
             </p>
             <button
               onClick={() =>
@@ -442,7 +453,10 @@ export function MemberPortal({ section }: { section: string }) {
           <article>
             <h2>Community Support Plan</h2>
             <p>
-              Status: <strong>{plan?.status ?? (loading ? "Loading…" : "Unavailable")}</strong>
+              Status:{" "}
+              <strong>
+                {plan ? readableRecordLabel(plan.status) : loading ? "Loading…" : "Unavailable"}
+              </strong>
             </p>
             {plan?.waitingEndsAt && (
               <p>
@@ -570,8 +584,10 @@ export function MemberPortal({ section }: { section: string }) {
                   />
                 )}
                 <p>
-                  {selectedReceipt.payment.due?.purpose ?? "Foundation payment"} ·{" "}
-                  {money(selectedReceipt.payment.amountPaise)} · {selectedReceipt.payment.method}
+                  {selectedReceipt.payment.due
+                    ? paymentPurposeLabel(selectedReceipt.payment.due.purpose)
+                    : "Foundation payment"}{" "}
+                  · {money(selectedReceipt.payment.amountPaise)} · {selectedReceipt.payment.method}
                 </p>
                 <RecordReference
                   kind="PAY"
@@ -617,8 +633,8 @@ export function MemberPortal({ section }: { section: string }) {
                     key={`${activity.createdAt}-${activity.direction}-${activity.amountPaise}-${activity.balanceAfterPaise}-${index}`}
                   >
                     <strong>{activity.direction === "CREDIT" ? "Credit" : "Payment"}</strong> ·{" "}
-                    {activity.category} · {money(activity.amountPaise)} · Balance{" "}
-                    {money(activity.balanceAfterPaise)} ·{" "}
+                    {readableRecordLabel(activity.category)} · {money(activity.amountPaise)} ·
+                    Balance {money(activity.balanceAfterPaise)} ·{" "}
                     {new Date(activity.createdAt).toLocaleDateString()}
                   </p>
                 ))}
@@ -640,7 +656,10 @@ export function MemberPortal({ section }: { section: string }) {
             {displayPayments.length ? (
               displayPayments.map((payment) => (
                 <p key={payment.externalId}>
-                  {payment.method} · {money(payment.amountPaise)} · {payment.status}
+                  {readableRecordLabel(payment.method)} · {money(payment.amountPaise)} ·{" "}
+                  {payment.feeExempted && payment.status === "PENDING"
+                    ? "Fee exempted"
+                    : readableRecordLabel(payment.status)}
                   {payment.feeExempted && payment.status === "PENDING" && (
                     <span className="member-record-note">
                       {" "}

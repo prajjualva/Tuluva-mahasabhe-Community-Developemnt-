@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Coordinator = {
   externalId: string;
@@ -38,18 +38,30 @@ export function AdminCoordinatorManagement() {
   const [detail, setDetail] = useState<CoordinatorDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const detailSequence = useRef(0);
+  const commandLock = useRef(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const openDetail = async (externalId: string) => {
+    const sequence = ++detailSequence.current;
+    setDetail(null);
+    setDetailLoading(true);
     try {
       const response = await fetch(`/api/admin/coordinators/${externalId}`);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "History unavailable");
-      setDetail(result);
+      if (sequence === detailSequence.current) setDetail(result);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "History unavailable");
+      if (sequence === detailSequence.current)
+        setMessage(error instanceof Error ? error.message : "History unavailable");
+    } finally {
+      if (sequence === detailSequence.current) setDetailLoading(false);
     }
   };
 
   const load = useCallback(async () => {
+    detailSequence.current += 1;
+    setDetail(null);
+    setDetailLoading(false);
     setLoading(true);
     setUnavailable(false);
     setCoordinators([]);
@@ -66,9 +78,13 @@ export function AdminCoordinatorManagement() {
   }, []);
   useEffect(() => {
     void load();
+    return () => {
+      detailSequence.current += 1;
+    };
   }, [load]);
 
   const suspend = async (coordinator: Coordinator) => {
+    if (commandLock.current || loading || unavailable) return;
     const reason = (reasons[coordinator.externalId] ?? "").trim();
     const mode = modes[coordinator.externalId] ?? "FOUNDATION_ADMIN";
     const replacementCoordinatorId = replacements[coordinator.externalId];
@@ -80,6 +96,7 @@ export function AdminCoordinatorManagement() {
       setMessage("Choose an active replacement Coordinator before transferring members.");
       return;
     }
+    commandLock.current = true;
     setWorking(`suspend:${coordinator.externalId}`);
     try {
       const response = await fetch(
@@ -101,16 +118,19 @@ export function AdminCoordinatorManagement() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Coordinator could not be suspended");
     } finally {
+      commandLock.current = false;
       setWorking("");
     }
   };
 
   const restore = async (coordinator: Coordinator) => {
+    if (commandLock.current || loading || unavailable) return;
     const reason = (reasons[coordinator.externalId] ?? "").trim();
     if (reason.length < 3) {
       setMessage("A restoration reason of at least three characters is required.");
       return;
     }
+    commandLock.current = true;
     setWorking(`restore:${coordinator.externalId}`);
     try {
       const response = await fetch(
@@ -131,6 +151,7 @@ export function AdminCoordinatorManagement() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Coordinator could not be restored");
     } finally {
+      commandLock.current = false;
       setWorking("");
     }
   };
@@ -144,6 +165,7 @@ export function AdminCoordinatorManagement() {
       </p>
       {message && <p role="status">{message}</p>}
       {loading && <p role="status">Loading Coordinators…</p>}
+      {detailLoading && <p role="status">Loading Coordinator history…</p>}
       {unavailable && (
         <p role="status">
           Coordinator records are unavailable. Check your session or connection.{" "}
@@ -158,7 +180,15 @@ export function AdminCoordinatorManagement() {
       {detail && (
         <article>
           <h3>{detail.member.fullName}: activity and history</h3>
-          <button onClick={() => setDetail(null)}>Close history</button>
+          <button
+            onClick={() => {
+              detailSequence.current += 1;
+              setDetail(null);
+              setDetailLoading(false);
+            }}
+          >
+            Close history
+          </button>
           <h4>Assigned members</h4>
           {detail.assignedMembers.map((member) => (
             <p key={member.externalId}>
@@ -267,10 +297,7 @@ export function AdminCoordinatorManagement() {
                   </select>
                 )}
                 <p>
-                  <button
-                    disabled={working === `suspend:${coordinator.externalId}`}
-                    onClick={() => void suspend(coordinator)}
-                  >
+                  <button disabled={Boolean(working)} onClick={() => void suspend(coordinator)}>
                     Suspend Coordinator
                   </button>
                 </p>
@@ -291,10 +318,7 @@ export function AdminCoordinatorManagement() {
                   Return members who are still under temporary Foundation Admin management
                 </label>
                 <p>
-                  <button
-                    disabled={working === `restore:${coordinator.externalId}`}
-                    onClick={() => void restore(coordinator)}
-                  >
+                  <button disabled={Boolean(working)} onClick={() => void restore(coordinator)}>
                     Restore Coordinator
                   </button>
                 </p>
