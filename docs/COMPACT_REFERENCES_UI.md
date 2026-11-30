@@ -27,6 +27,10 @@ decisions while loading, and no longer expose a duplicate Coordinator role
 assignment control: appointment grants that role through the existing audited
 server command. No membership, role or financial record is changed for UI testing.
 
+At phone widths, Admin and Coordinator workspaces have a compact logo, Menu and
+Sign out header. Secondary links and privacy controls stay inside the expanded
+menu; the duplicate brand/access bar is hidden. Desktop navigation remains expanded.
+
 Validation pending: full isolated database CI, mobile browser acceptance and
 deployment. Local validation: 386 tests passed, 41 database cases intentionally
 skipped in the default run; lint and type checking passed.

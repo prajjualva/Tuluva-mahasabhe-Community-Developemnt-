@@ -47,7 +47,7 @@ export function OperationsShell({
           aria-expanded={menu}
           onClick={() => setMenu((value) => !value)}
         >
-          {menu ? "Close menu" : "Open menu"}
+          {menu ? "Close" : "Menu"}
         </button>
         <nav id="operations-navigation" aria-label={`${role} navigation`} data-open={menu}>
           {panels.map((panel) => (
@@ -69,7 +69,7 @@ export function OperationsShell({
             </a>
           ))}
         </nav>
-        <div className="sidebar-footer">
+        <div className="sidebar-footer" data-open={menu}>
           <Link href={role === "Admin" ? "/guide?workspace=admin" : "/guide?workspace=coordinator"}>
             Platform guide
           </Link>
@@ -77,8 +77,8 @@ export function OperationsShell({
           {role === "Coordinator" && <Link href="/member/id-card">My member ID card</Link>}
           <Link href="/death-support-events">Public support events</Link>
           <PrivacyLinks />
-          <SignOutButton />
         </div>
+        <SignOutButton />
       </aside>
       <section className="workspace">
         <header className="workspace-topbar">
