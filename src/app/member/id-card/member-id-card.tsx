@@ -3,6 +3,8 @@
 import NextImage from "next/image";
 import { useRef, useState } from "react";
 import { applicationBrand } from "../../../content/organization";
+import { shortRecordReference } from "../../../domain/record-reference";
+import { RecordReference } from "../../components/record-reference";
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -62,6 +64,7 @@ export function MemberIdCard(props: CardProps) {
     validity,
   } = props;
   const pending = useRef(false);
+  const displayMemberId = shortRecordReference("MEM", memberId);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const details = [
@@ -142,7 +145,7 @@ export function MemberIdCard(props: CardProps) {
       context.font = "23px system-ui, sans-serif";
       context.fillText("MEMBER ID", 450, faceHeight - 200);
       context.font = "25px ui-monospace, monospace";
-      context.fillText(memberId, 450, faceHeight - 154, 790);
+      context.fillText(displayMemberId, 450, faceHeight - 154, 790);
       context.fillStyle = "#b07b2e";
       context.fillRect(70, faceHeight - 100, 760, 3);
       context.font = "26px system-ui, sans-serif";
@@ -233,7 +236,7 @@ export function MemberIdCard(props: CardProps) {
           <p className="member-id-designation">{designation}</p>
           <div className="member-id-number">
             <span>Member ID</span>
-            <strong>{memberId}</strong>
+            <strong>{displayMemberId}</strong>
           </div>
           <footer>Tuluworld Foundation</footer>
         </section>
@@ -253,6 +256,7 @@ export function MemberIdCard(props: CardProps) {
           </footer>
         </section>
       </section>
+      <RecordReference kind="MEM" externalId={memberId} label="Member reference" />
       <button type="button" disabled={downloading} onClick={() => void download()}>
         {downloading ? "Preparing card…" : "Download ID card"}
       </button>

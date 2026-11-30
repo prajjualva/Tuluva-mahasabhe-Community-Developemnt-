@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { readRecord } from "../components/read-record";
 import { AdminMemberFinancialRecords, recordStatusLabel } from "./member-financial-records";
 import type { CoordinatorAppointmentState } from "../../domain/coordinator-appointment";
+import { RecordReference } from "../components/record-reference";
 
 type Member = {
   externalId: string;
@@ -288,10 +289,7 @@ export function AdminMemberManagement() {
               Close profile
             </button>
           </div>
-          <details className="member-record-reference">
-            <summary>Member reference</summary>
-            <code>{detail.externalId}</code>
-          </details>
+          <RecordReference kind="MEM" externalId={detail.externalId} label="Member" />
           <p>{detail.address}</p>
           <p>
             {detail.user.email} · {detail.user.mobile}

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { coordinatorAppointmentState } from "../../domain/coordinator-appointment";
+import { referenceSearchRange } from "../../domain/record-reference";
 import { prisma } from "../database/prisma";
 
 export async function adminDashboardSnapshot() {
@@ -107,6 +108,7 @@ export async function searchAdminMembers(input: unknown) {
     })
     .strict()
     .parse(input);
+  const memberReference = referenceSearchRange(query.search, "MEM");
   const where: Prisma.MemberWhereInput = {
     ...(query.status ? { status: query.status } : {}),
     ...(query.search
@@ -115,6 +117,7 @@ export async function searchAdminMembers(input: unknown) {
             { fullName: { contains: query.search, mode: "insensitive" } },
             { user: { email: { contains: query.search, mode: "insensitive" } } },
             { user: { mobile: { contains: query.search } } },
+            ...(memberReference ? [{ externalId: memberReference }] : []),
             ...(z.string().uuid().safeParse(query.search).success
               ? [{ externalId: query.search }]
               : []),
@@ -152,12 +155,16 @@ export async function searchAdminUsers(input: unknown) {
     })
     .strict()
     .parse(input);
+  const accountReference = referenceSearchRange(query.search, "ACC");
+  const memberReference = referenceSearchRange(query.search, "MEM");
   const where: Prisma.UserWhereInput = query.search
     ? {
         OR: [
           { email: { contains: query.search, mode: "insensitive" } },
           { mobile: { contains: query.search } },
           { member: { fullName: { contains: query.search, mode: "insensitive" } } },
+          ...(accountReference ? [{ externalId: accountReference }] : []),
+          ...(memberReference ? [{ member: { externalId: memberReference } }] : []),
           ...(z.string().uuid().safeParse(query.search).success
             ? [{ externalId: query.search }]
             : []),

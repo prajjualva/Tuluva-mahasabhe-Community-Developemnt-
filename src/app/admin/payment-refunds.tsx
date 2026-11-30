@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { paymentPurposeLabel } from "../member/payment-feedback";
+import { AdminPaymentSummary } from "./payment-record-summary";
+import { recordStatusLabel } from "./member-financial-records";
 
 type Refund = {
   externalId: string;
@@ -12,6 +13,7 @@ type Refund = {
   completedAt: string | null;
 };
 type Payment = {
+  feeExempted?: boolean;
   requiresRefundReview?: boolean;
   externalId: string;
   amountPaise: number;
@@ -143,19 +145,23 @@ export function AdminPaymentRefunds() {
       <form onSubmit={filter}>
         <label>
           Find payment or member
-          <input
-            name="search"
-            defaultValue={search}
-            placeholder="Member name, member/payment UUID, or provider reference"
-          />
+          <input name="search" defaultValue={search} placeholder="Name, MEM-… or PAY-… reference" />
         </label>
         <label>
           Payment status
           <select name="status" defaultValue={status}>
             <option value="">All statuses</option>
-            {["PENDING", "SUCCEEDED", "FAILED", "CANCELLED", "REFUNDED"].map((value) => (
-              <option key={value}>{value}</option>
-            ))}
+            {["PENDING", "FEE_EXEMPTED", "SUCCEEDED", "FAILED", "CANCELLED", "REFUNDED"].map(
+              (value) => (
+                <option key={value} value={value}>
+                  {value === "FEE_EXEMPTED"
+                    ? "Fee exempted"
+                    : value === "PENDING"
+                      ? "Pending payment"
+                      : recordStatusLabel(value)}
+                </option>
+              ),
+            )}
           </select>
         </label>
         <button disabled={busy}>Filter payment records</button>
@@ -172,31 +178,12 @@ export function AdminPaymentRefunds() {
         </p>
       ) : payments.length ? (
         payments.map((payment) => (
-          <section key={payment.externalId}>
-            <strong>{payment.member?.fullName ?? "Member"}</strong>
+          <section className="admin-payment-record" key={payment.externalId}>
+            <AdminPaymentSummary payment={payment} />
             {payment.requiresRefundReview && (
               <p role="alert">
                 Captured funds were not applied to the due. Review and arrange a refund; no
                 membership or plan was activated.
-              </p>
-            )}
-            <p>
-              {paymentPurposeLabel(payment.purpose)} · {payment.method} · ₹
-              {(payment.amountPaise / 100).toFixed(2)} · {payment.status}
-            </p>
-            <p>
-              Member ID: <code>{payment.member?.externalId ?? "—"}</code>
-            </p>
-            <p>
-              Payment reference: <code>{payment.externalId}</code>
-            </p>
-            {payment.receipt && (
-              <p>
-                <a
-                  href={`/api/admin/receipts/${encodeURIComponent(payment.receipt.receiptNumber)}/download`}
-                >
-                  Download receipt {payment.receipt.receiptNumber}
-                </a>
               </p>
             )}
             {payment.status === "SUCCEEDED" && !payment.refund && (

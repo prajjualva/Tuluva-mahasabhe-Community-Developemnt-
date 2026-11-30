@@ -741,14 +741,16 @@ button.notification-open:hover {
   font-size: 0.88rem;
   font-weight: 600;
 }
-.admin-member-profile .member-record-reference {
+.admin-member-profile .member-record-reference,
+.admin-payment-record .member-record-reference {
   border: 0;
   padding: 0;
   margin: 8px 0 0;
   font-size: 0.78rem;
   color: var(--muted);
 }
-.admin-member-profile .member-record-reference summary {
+.admin-member-profile .member-record-reference summary,
+.admin-payment-record .member-record-reference summary {
   font-weight: 400;
 }
 .member-record-reference code {
@@ -764,6 +766,64 @@ button.notification-open:hover {
 }
 .member-action-feedback:empty {
   display: none;
+}
+.admin-payment-record {
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-payment-record .payment-record-purpose {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 6px 0;
+}
+.payment-record-exemption {
+  font-size: 0.85rem;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f0f5ed;
+  line-height: 1.6;
+}
+.member-record-status[data-status="FEE_EXEMPTED"] {
+  color: #315846;
+  background: #edf3ed;
+}
+.compact-reference-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 12px 0;
+}
+details.compact-record-reference {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin: 8px 0;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.compact-record-reference summary {
+  font-weight: 400;
+}
+.compact-record-reference summary > code {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 6px;
+  background: #f1f3ef;
+  border-radius: 5px;
+  font-size: 0.74rem;
+  color: var(--forest);
+}
+.full-reference-label {
+  display: block;
+  margin-top: 12px;
+}
+.full-record-reference {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 6px 0 12px;
+  font-size: 0.75rem;
 }
 .member-action-feedback {
   border-left: 3px solid var(--green);

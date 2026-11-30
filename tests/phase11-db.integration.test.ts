@@ -26,6 +26,7 @@ import {
 import { persistSession, signAccessToken } from "../src/server/auth/session";
 import { requirePermissionForAccessToken } from "../src/server/http/authorize";
 import { searchAuditLog } from "../src/server/audit/audit-query-service";
+import { shortRecordReference } from "../src/domain/record-reference";
 
 const run = process.env.RUN_DB_INTEGRATION_TESTS === "1";
 const userIds: string[] = [];
@@ -160,6 +161,16 @@ const evidence = () =>
     );
     expect(JSON.stringify(current)).not.toContain(command.bankDetails.accountNumber);
     const profile = await adminMemberDetail(members[0].externalId, admin.id);
+    expect(
+      (
+        await searchAdminMembers({ search: shortRecordReference("MEM", members[0].externalId) })
+      ).members.map((member) => member.externalId),
+    ).toContain(members[0].externalId);
+    expect(
+      (await searchAdminUsers({ search: shortRecordReference("ACC", admin.externalId) })).users.map(
+        (user) => user.externalId,
+      ),
+    ).toContain(admin.externalId);
     const accounts = await searchAdminUsers({ search: marker });
     expect(accounts.users.find((user) => user.externalId === admin.externalId)?.member).toBeNull();
     expect(

@@ -1,4 +1,5 @@
 import { paymentPurposeLabel } from "../member/payment-feedback";
+import { shortRecordReference } from "../../domain/record-reference";
 
 type Due = {
   externalId: string;
@@ -93,7 +94,7 @@ export function AdminMemberFinancialRecords({
                 <p className="member-record-note">Receipt available after confirmed payment.</p>
               )}
               <details className="member-record-reference">
-                <summary>Payment reference</summary>
+                <summary>Payment {shortRecordReference("PAY", payment.externalId)}</summary>
                 <code>{payment.externalId}</code>
                 {payment.receipt && (
                   <p>

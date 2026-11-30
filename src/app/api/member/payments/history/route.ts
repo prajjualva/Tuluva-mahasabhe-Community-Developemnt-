@@ -3,6 +3,7 @@ import { requireApiPermission } from "../../../../../server/http/authorize";
 import { memberIdForUser } from "../../../../../server/payments/payment-service";
 import { prisma } from "../../../../../server/database/prisma";
 import { isDuePayable } from "../../../../../server/payments/payment-integrity";
+import { isExemptedFeeDue } from "../../../../../domain/fee-exemption";
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,9 +31,7 @@ export async function GET(request: NextRequest) {
         amountPaise: payment.amountPaise,
         method: payment.method,
         status: payment.refund?.status === "SUCCEEDED" ? "REFUNDED" : payment.status,
-        feeExempted:
-          payment.due?.status === "WAIVED" &&
-          ["MEMBERSHIP", "PLAN_REGISTRATION"].includes(payment.due.purpose),
+        feeExempted: isExemptedFeeDue(payment.due),
         createdAt: payment.createdAt,
         receipt: payment.receipt,
         membershipDocumentsAvailable:

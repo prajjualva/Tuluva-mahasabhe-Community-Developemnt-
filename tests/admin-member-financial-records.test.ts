@@ -31,7 +31,7 @@ describe("Admin member financial presentation", () => {
     expect(html).toContain("this is not a payment request");
     expect(html).not.toContain("Download receipt");
     expect(html).not.toContain('data-status="SUCCEEDED"');
-    expect(html).toContain("<summary>Payment reference</summary>");
+    expect(html).toContain("<summary>Payment PAY-");
   });
   it("offers the exact authorized receipt download without using a long receipt number as the button label", () => {
     const receiptNumber = "RCP-2026-0123456789ABCDEF0123456789ABCDEF";

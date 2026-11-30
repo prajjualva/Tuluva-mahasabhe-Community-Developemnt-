@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Coordinator = {
   externalId: string;
@@ -36,6 +36,8 @@ export function AdminCoordinatorManagement() {
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState("");
   const [detail, setDetail] = useState<CoordinatorDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const openDetail = async (externalId: string) => {
     try {
       const response = await fetch(`/api/admin/coordinators/${externalId}`);
@@ -47,15 +49,24 @@ export function AdminCoordinatorManagement() {
     }
   };
 
-  const load = async () => {
-    const response = await fetch("/api/admin/coordinators");
-    const data = (await response.json()) as { coordinators?: Coordinator[]; error?: string };
-    if (response.ok) setCoordinators(data.coordinators ?? []);
-    else setMessage(data.error ?? "Coordinator records are unavailable");
-  };
+  const load = useCallback(async () => {
+    setLoading(true);
+    setUnavailable(false);
+    setCoordinators([]);
+    try {
+      const response = await fetch("/api/admin/coordinators", { cache: "no-store" });
+      if (!response.ok) throw new Error("Coordinator records unavailable");
+      const data = (await response.json()) as { coordinators: Coordinator[] };
+      setCoordinators(data.coordinators);
+    } catch {
+      setUnavailable(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   const suspend = async (coordinator: Coordinator) => {
     const reason = (reasons[coordinator.externalId] ?? "").trim();
@@ -132,6 +143,18 @@ export function AdminCoordinatorManagement() {
         history.
       </p>
       {message && <p role="status">{message}</p>}
+      {loading && <p role="status">Loading Coordinators…</p>}
+      {unavailable && (
+        <p role="status">
+          Coordinator records are unavailable. Check your session or connection.{" "}
+          <button disabled={Boolean(working) || loading} onClick={() => void load()}>
+            Retry loading Coordinators
+          </button>
+        </p>
+      )}
+      {!loading && !unavailable && !coordinators.length && (
+        <p>No Coordinators have been appointed.</p>
+      )}
       {detail && (
         <article>
           <h3>{detail.member.fullName}: activity and history</h3>

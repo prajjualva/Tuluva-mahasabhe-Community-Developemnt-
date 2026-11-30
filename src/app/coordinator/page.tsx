@@ -9,6 +9,7 @@ import { NomineeVerificationQueue } from "../components/nominee-verification";
 import { coordinatorDashboardSnapshot } from "../../server/coordinators/coordinator-dashboard-service";
 import { DueWaivers } from "../components/due-waivers";
 import { OperationsShell } from "../components/operations-shell";
+import { RecordReference } from "../components/record-reference";
 export default async function CoordinatorDashboard() {
   const actor = await requirePagePermission("coordinator:members:manage", "/coordinator");
   const data = await coordinatorDashboardSnapshot(actor.userId);
@@ -40,7 +41,8 @@ export default async function CoordinatorDashboard() {
         <ul>
           {data.members.map((member) => (
             <li key={member.externalId}>
-              {member.fullName} · {member.status} · {member.externalId}
+              <strong>{member.fullName}</strong> · {member.status.toLowerCase()}
+              <RecordReference kind="MEM" externalId={member.externalId} label="Member" />
             </li>
           ))}
         </ul>

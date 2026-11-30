@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ProfilePhoto } from "./profile/profile-photo";
+import { RecordReference } from "../components/record-reference";
 type Profile = {
   externalId: string;
   fullName: string;
@@ -140,9 +141,7 @@ export function MemberProfile({
                   setProfile((current) => current && { ...current, photoUpdatedAt })
                 }
               />
-              <p className="profile-member-reference">
-                Member ID <span>{profile.externalId}</span>
-              </p>
+              <RecordReference kind="MEM" externalId={profile.externalId} label="Member ID" />
               <p>
                 Email: {profile.user.email} ·{" "}
                 {profile.user.emailVerifiedAt ? "Verified" : "Verification pending"}

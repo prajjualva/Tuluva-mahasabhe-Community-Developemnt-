@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { readRecord } from "../components/read-record";
+import { RecordReference } from "../components/record-reference";
 
 type Plan = {
   externalId: string;
@@ -129,9 +130,7 @@ export function AdminPlanQueue() {
             <div key={plan.externalId}>
               <strong>{plan.member.fullName}</strong>
               <p>Submitted {new Date(plan.createdAt).toLocaleDateString()}</p>
-              <p>
-                Member ID: <code>{plan.member.externalId}</code>
-              </p>
+              <RecordReference kind="MEM" externalId={plan.member.externalId} label="Member" />
               <button disabled={busy} onClick={() => void run(() => approve(plan))}>
                 {plan.status === "PENDING_COORDINATOR_APPROVAL"
                   ? "Approve under temporary Admin coverage"
@@ -152,9 +151,7 @@ export function AdminPlanQueue() {
             <div key={due.externalId}>
               <strong>{due.member.fullName}</strong>
               <p>Current deadline {new Date(due.dueAt).toLocaleDateString()}</p>
-              <p>
-                Member ID: <code>{due.member.externalId}</code>
-              </p>
+              <RecordReference kind="MEM" externalId={due.member.externalId} label="Member" />
               <button disabled={busy} onClick={() => void run(() => extend(due.externalId))}>
                 Extend with reason
               </button>

@@ -1,4 +1,6 @@
 "use client";
+import { RecordReference } from "../../components/record-reference";
+import { shortReceiptReference } from "../../../domain/record-reference";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MemberCommunications } from "../member-communications";
@@ -533,7 +535,8 @@ export function MemberPortal({ section }: { section: string }) {
               {receipts.length ? (
                 receipts.map((receipt) => (
                   <p key={receipt.receiptNumber}>
-                    {receipt.receiptNumber} · {new Date(receipt.issuedAt).toLocaleDateString()}
+                    {shortReceiptReference(receipt.receiptNumber)} ·{" "}
+                    {new Date(receipt.issuedAt).toLocaleDateString()}
                     <button
                       onClick={() => void runAction(() => viewReceipt(receipt.receiptNumber))}
                     >
@@ -559,16 +562,22 @@ export function MemberPortal({ section }: { section: string }) {
                 </p>
                 <p>Issued: {new Date(selectedReceipt.issuedAt).toLocaleString()}</p>
                 <p>Member: {selectedReceipt.payment.member?.fullName ?? "Member"}</p>
-                <p>
-                  Member ID: <code>{selectedReceipt.payment.member?.externalId ?? "—"}</code>
-                </p>
+                {selectedReceipt.payment.member && (
+                  <RecordReference
+                    kind="MEM"
+                    externalId={selectedReceipt.payment.member.externalId}
+                    label="Member"
+                  />
+                )}
                 <p>
                   {selectedReceipt.payment.due?.purpose ?? "Foundation payment"} ·{" "}
                   {money(selectedReceipt.payment.amountPaise)} · {selectedReceipt.payment.method}
                 </p>
-                <p>
-                  Payment reference: <code>{selectedReceipt.payment.externalId}</code>
-                </p>
+                <RecordReference
+                  kind="PAY"
+                  externalId={selectedReceipt.payment.externalId}
+                  label="Payment"
+                />
                 {selectedReceipt.payment.providerReference && (
                   <p>
                     Provider reference: <code>{selectedReceipt.payment.providerReference}</code>
