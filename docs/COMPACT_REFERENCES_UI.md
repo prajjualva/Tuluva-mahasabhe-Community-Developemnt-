@@ -31,6 +31,28 @@ At phone widths, Admin and Coordinator workspaces have a compact logo, Menu and
 Sign out header. Secondary links and privacy controls stay inside the expanded
 menu; the duplicate brand/access bar is hidden. Desktop navigation remains expanded.
 
-Validation pending: full isolated database CI, mobile browser acceptance and
-deployment. Local validation: 386 tests passed, 41 database cases intentionally
-skipped in the default run; lint and type checking passed.
+## Validated release — 30 November 2026
+
+Runtime source `e29291a` passed [CI 46423241020](https://github.com/prajjualva/Tuluva-mahasabhe-Community-Developemnt-/actions/runs/46423241020):
+**427 tests across 100 files, zero skips**. PostgreSQL migrations/seed, dependency
+audit, formatting, type checking, lint and the production build all passed.
+The default local run passed 386 tests and intentionally skipped the 41 database
+cases; the full CI run executed those cases. Local lint, type checking, formatting
+and the final production build passed separately.
+
+Isolated browser acceptance confirmed expandable full Member references, a
+working compact PAY search, account-directory loading/results, and existing
+Coordinator access without a duplicate role-assignment option. The compact staff
+header opens/closes its navigation correctly. At 390px, the Member profile and
+Admin payment list had no horizontal overflow; desktop layout was restored.
+Temporary review servers and their private access files were removed afterward.
+
+Vercel deployment `dpl_6LfuZnJYcHSS26rR2Nq4J1uoSq8a` was built from the clean Git
+archive with production preflight, then promoted to
+`https://tuluva-mahasabhe.vercel.app`. Live read-only Admin acceptance found the
+existing exempted plan order as **Fee exempted**, the captured membership payment
+with its original receipt download, and both compact MEM/PAY references. Searching
+the compact member reference returned both records. The Pending payment filter
+returned no payable pending records for that member. No payment, refund, fee waiver,
+membership or role was created or modified for acceptance. The original complete
+UUIDs and issued receipt number remain unchanged.
