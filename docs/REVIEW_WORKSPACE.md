@@ -1,5 +1,7 @@
 # Isolated Google Play reviewer workspace
 
+On 1 December 2026 the reviewer database received migration `20261201090000_testing_membership_invitations` for compatibility with current source. No testing-team addresses or grants were added to this isolated database. This migration does not complete the outstanding private storage, hosted deployment, webhook or reviewer-device acceptance work.
+
 Support case `2-2741000042363` supplied general guidance on 23 November 2026: provide reusable English-language sign-in, sample records and test payment access without real payments or access to real members' records. This is not pre-compliance approval or permission to publish under an ineligible account type.
 
 The reviewer deployment uses the same application routes, Prisma services, authorization and verified gateway integration as the live app. Use a **separate Vercel project, database, runtime login, workload role and private bucket**. Never copy live records, secrets, storage permissions or delivery credentials.
