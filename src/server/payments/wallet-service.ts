@@ -1,4 +1,5 @@
 import { assertPositiveMoney } from "../../domain/money";
+import { assertTestingMembershipPaymentAllowed } from "../members/testing-membership-payment-guard";
 import { z } from "zod";
 import { issueMembershipPackInTransaction } from "../members/membership-pack-service";
 import { refreshMembershipFinancialStatus } from "../membership/membership-lifecycle-service";
@@ -119,6 +120,7 @@ export async function payDueFromWallet(
       const due = await tx.due.findUnique({ where: { id: dueId } });
       if (!due || due.memberId !== memberId) throw new Error("Due is not payable");
       assertDuePayable(due);
+      await assertTestingMembershipPaymentAllowed(tx, memberId, due);
       await assertNoPendingPaymentForDue(tx, due.id, idempotencyKey);
       const wallet = await tx.wallet.findUnique({ where: { memberId } });
       if (!wallet || wallet.balancePaise < due.amountPaise)

@@ -14,6 +14,7 @@ import {
   onlinePaymentAvailability,
 } from "../../../../server/payments/online-payment-service";
 import { PaymentProviderRequestError } from "../../../../server/payments/payment-provider";
+import { TestingMembershipPaymentBlockedError } from "../../../../server/members/testing-membership-payment-guard";
 import { prisma } from "../../../../server/database/prisma";
 import { memberPaymentRequestSchema } from "../../../../server/payments/member-payment-request";
 import { walletSettlementDto } from "../../../../server/payments/payment-dto";
@@ -145,6 +146,11 @@ export async function POST(request: NextRequest) {
       amountPaise: payment.amountPaise,
     });
   } catch (error) {
+    if (error instanceof TestingMembershipPaymentBlockedError)
+      return NextResponse.json(
+        { error: error.message, code: "TESTING_MEMBERSHIP_INCLUDED" },
+        { status: 409 },
+      );
     if (error instanceof RegistrationEmailVerificationRequiredError)
       return NextResponse.json(
         { error: error.message, code: "EMAIL_VERIFICATION_REQUIRED" },

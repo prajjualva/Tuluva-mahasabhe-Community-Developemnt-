@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { refreshMembershipFinancialStatus } from "../membership/membership-lifecycle-service";
 import { prisma } from "../database/prisma";
+import { assertTestingMembershipPaymentAllowed } from "../members/testing-membership-payment-guard";
 import { issueMembershipPackInTransaction } from "../members/membership-pack-service";
 import { advancePlanAfterRegistrationPayment } from "../plans/plan-service";
 import { createInAppNotificationInTransaction } from "../notifications/notification-service";
@@ -57,6 +58,7 @@ export async function createPaymentCommand(input: {
     const due = await tx.due.findUnique({ where: { id: input.dueId } });
     if (!due || due.memberId !== input.memberId) throw new Error("Due is not payable");
     assertDuePayable(due);
+    await assertTestingMembershipPaymentAllowed(tx, input.memberId, due);
     await assertNoPendingPaymentForDue(tx, due.id, input.idempotencyKey);
     const payment = await tx.payment.create({
       data: {

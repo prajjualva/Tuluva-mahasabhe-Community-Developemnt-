@@ -1,0 +1,11 @@
+# Testing-team initial memberships
+
+The Foundation may approve up to the versioned `testingMembershipInvitationLimit` (initially 12) exact email addresses in **Admin → Members → Testing-team memberships**. This app-side invitation is separate from Google Play tester eligibility and opt-in. No Google Play invitation or membership email is sent by approving this list.
+
+A registered Member verifies ownership of the same email address before activation. The membership screen automatically attempts the self-scoped claim once and provides an explicit retry. Only the initial membership due is waived. The resulting audited MembershipGrant issues the existing ID card, certificate and fee-exemption record, without creating a payment, receipt or wallet credit. A welcome popup acknowledges the grant and can be dismissed through the existing owned-notification API.
+
+Future annual renewals, Community Support Plan registration and event contributions remain payable under the normal policies. Already paid memberships receive no automatic refund or extra credit. Pending checkout or Coordinator payments require Admin review before a new grant; captures and payment replays remain recordable. New membership payment commands for an invited initial due are blocked server-side, including wallet payments.
+
+Approval is authenticated and idempotent, limited in a serializable transaction, and audited. Claims recheck the approving Admin's current authority, Member availability, verified email, invitation status and due/payment state in the same serializable transaction. Revoked invitations reserve their original slot and cannot be silently reapproved. Cohort emails are visible only through Admin authorization; Members can read only their own invitation status and welcome notice.
+
+Migration `20261201090000_testing_membership_invitations` must run over a direct migration connection before deploying code that queries invitations. No email identities or financial records are seeded by the migration. Before live use, run isolated database integration tests, lint, type checking, formatting and the production build; then approve only the owner's explicit recipient list. Never test with production funds or substitute a general email-domain exemption.

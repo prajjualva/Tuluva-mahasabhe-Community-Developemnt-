@@ -14,6 +14,14 @@ export type DeliveryResult = "ACCEPTED" | "RETRY" | "FAILED";
 export type NotificationTransport = (message: DeliveryMessage) => Promise<DeliveryResult>;
 
 const summaries: Record<string, [string, string]> = {
+  TESTING_TEAM_REGISTERED: [
+    "Your Tuluva Mahasabhe testing-team account",
+    "Your account was created. Your initial membership is included as part of the testing team. Sign in and verify your email to activate it. Your membership documents follow activation. No initial membership payment is required; plan fees, event contributions and future renewals are separate. If you did not register, ignore this email.",
+  ],
+  TESTING_MEMBERSHIP_GRANTED: [
+    "Welcome to the Tuluva Mahasabhe testing team",
+    "Your initial membership has been granted free of charge as part of the testing team. Your ID card, certificate and fee exemption record are available in your member portal. Plan fees, event contributions and future renewals are separate.",
+  ],
   MEMBERSHIP_GRANTED: [
     "Welcome to Tuluva Mahasabhe",
     "Foundation Admin approved your initial membership with a fee exemption. Your ID card, membership certificate and exemption record are attached. No payment was collected. Community Support Plan approval and support eligibility follow separate Foundation rules.",
@@ -102,7 +110,13 @@ export function notificationTransport(
         return "FAILED";
       // External messages use controlled copy. Inbox titles, bodies and payloads can contain
       // private details or staff-entered text and never leave the member portal.
-      const copyKey = template === "COORDINATOR_APPOINTMENT" ? template : type;
+      const copyKey = [
+        "COORDINATOR_APPOINTMENT",
+        "TESTING_TEAM_REGISTERED",
+        "TESTING_MEMBERSHIP_GRANTED",
+      ].includes(template)
+        ? template
+        : type;
       const [subject, summary] = (Object.hasOwn(summaries, copyKey)
         ? summaries[copyKey]
         : undefined) ?? [

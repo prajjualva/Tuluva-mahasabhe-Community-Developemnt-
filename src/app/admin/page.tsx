@@ -11,6 +11,7 @@ import { AdminFoundationLedger } from "./foundation-ledger";
 import { AdminOverview } from "./overview";
 import { AdminMemberManagement } from "./member-management";
 import { AdminMembershipAccess } from "./membership-access";
+import { AdminTestingMemberships } from "./testing-memberships";
 import { NomineeVerificationQueue } from "../components/nominee-verification";
 import { requirePagePermission } from "../../server/http/page-authorize";
 import { DueWaivers } from "../components/due-waivers";
@@ -39,6 +40,7 @@ export default async function AdminDashboard() {
           content: (
             <>
               <AdminMembershipAccess />
+              <AdminTestingMemberships />
               <AdminMemberManagement />
             </>
           ),

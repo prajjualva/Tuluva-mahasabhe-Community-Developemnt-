@@ -15,6 +15,8 @@ export function MembershipPayment({ initial, emailOnly }: { initial: State; emai
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const command = useRef<string | null>(null);
+  const claimStarted = useRef(false);
+  const claimBusy = useRef(false);
   const amount = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
     (state.due?.amountPaise ?? 0) / 100,
   );
@@ -26,6 +28,46 @@ export function MembershipPayment({ initial, emailOnly }: { initial: State; emai
     } else if (response.status === 403 || response.status === 401)
       setMessage("Your session expired. Sign in again to continue your existing payment.");
   }, []);
+  const activateTestingMembership = useCallback(async () => {
+    if (claimBusy.current) return;
+    claimBusy.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/member/testing-membership/claim", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Activation is unavailable. Please retry.");
+      if (result.outcome === "ADMIN_REVIEW_REQUIRED")
+        setMessage(
+          "The Foundation needs to review your existing membership or payment before activating this invitation. Contact tuluworld@gmail.com; do not pay again.",
+        );
+      else if (result.outcome === "NOT_INVITED")
+        setMessage(
+          "This invitation is no longer available. Contact the Foundation to confirm your testing-team membership.",
+        );
+      else if (result.outcome === "EMAIL_VERIFICATION_REQUIRED")
+        setMessage("Verify your email below to activate your testing-team membership.");
+      await refresh();
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Activation is unavailable. Please retry.",
+      );
+    } finally {
+      claimBusy.current = false;
+      setBusy(false);
+    }
+  }, [refresh]);
+  useEffect(() => {
+    if (
+      !state.testingTeam ||
+      !state.paymentRequired ||
+      !state.emailVerified ||
+      claimStarted.current
+    )
+      return;
+    claimStarted.current = true;
+    void activateTestingMembership();
+  }, [state.testingTeam, state.paymentRequired, state.emailVerified, activateTestingMembership]);
   useEffect(() => {
     if (!state.paymentRequired) return;
     const interval = setInterval(() => {
@@ -109,7 +151,7 @@ export function MembershipPayment({ initial, emailOnly }: { initial: State; emai
         <li>Account & photo</li>
         <li aria-current={!state.emailVerified ? "step" : undefined}>Verify email</li>
         <li aria-current={state.paymentRequired && state.emailVerified ? "step" : undefined}>
-          Membership payment
+          {state.testingTeam ? "Testing-team membership" : "Membership payment"}
         </li>
         <li aria-current={!state.paymentRequired ? "step" : undefined}>Your membership pack</li>
       </ol>
@@ -117,9 +159,25 @@ export function MembershipPayment({ initial, emailOnly }: { initial: State; emai
         <article>
           <h2>Confirm your email address</h2>
           <p>
-            We need to verify {state.email} before you pay. Request a code below and enter it here.
-            Your ID card, certificate and receipt will be sent to this verified email after payment.
+            {state.testingTeam
+              ? `Verify ${state.email} to activate your free initial membership as part of the testing team. Request a code below. Your ID card, certificate and fee exemption record follow activation.`
+              : `We need to verify ${state.email} before you pay. Request a code below and enter it here. Your ID card, certificate and receipt will be sent to this verified email after payment.`}
           </p>
+        </article>
+      ) : state.paymentRequired && state.testingTeam ? (
+        <article>
+          <h2>Your initial membership is included</h2>
+          <p>
+            Hi {state.fullName}, you have been invited to the Tuluva Mahasabhe testing team. No
+            initial membership payment is required.
+          </p>
+          <p>
+            Your ID card and certificate become available after activation. Community Support Plan
+            fees, event contributions and future membership renewals are separate.
+          </p>
+          <button disabled={busy} onClick={() => void activateTestingMembership()}>
+            {busy ? "Activating membership…" : "Activate free membership"}
+          </button>
         </article>
       ) : state.paymentRequired ? (
         <article>
@@ -207,9 +265,11 @@ export function MembershipPayment({ initial, emailOnly }: { initial: State; emai
       ) : (
         <article>
           <h2>
-            {state.grantApproved
-              ? "Membership granted by Foundation Admin"
-              : "Membership payment verified"}
+            {state.testingTeam?.granted
+              ? "Welcome to the testing team"
+              : state.grantApproved
+                ? "Membership granted by Foundation Admin"
+                : "Membership payment verified"}
           </h2>
           <p>
             Your membership ID card, certificate and{" "}

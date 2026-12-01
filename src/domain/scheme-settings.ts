@@ -11,6 +11,7 @@ export const SCHEME_DEFAULTS = Object.freeze({
   inactiveExpiredDuesThreshold: 6,
   closedInactiveMonths: 12,
   cashDiscrepancyResolutionDays: 30,
+  testingMembershipInvitationLimit: 12,
 });
 export type SchemeSettings = typeof SCHEME_DEFAULTS;
 export const settingKeys = Object.keys(SCHEME_DEFAULTS) as (keyof SchemeSettings)[];

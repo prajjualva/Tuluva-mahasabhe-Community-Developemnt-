@@ -84,12 +84,19 @@ export async function registerMemberPersistently(raw: unknown, photo: Buffer) {
           },
         },
       });
+      const testingInvitation = await tx.testingMembershipInvitation.findUnique({
+        where: { email: input.email.toLowerCase() },
+        select: { revokedAt: true },
+      });
+      const testingTeam = testingInvitation && !testingInvitation.revokedAt;
       await createInAppNotificationInTransaction(tx, {
         userId: user.id,
         type: "REGISTRATION",
         title: "Your member account has been created",
-        body: "Complete your initial membership payment to open your member workspace. Your welcome pack will be issued after verified payment.",
-        template: "MEMBER_REGISTERED",
+        body: testingTeam
+          ? "Your initial membership is included as part of the testing team. Verify your email and activate your free membership on the membership screen. Your welcome pack follows activation."
+          : "Complete your initial membership payment to open your member workspace. Your welcome pack will be issued after verified payment.",
+        template: testingTeam ? "TESTING_TEAM_REGISTERED" : "MEMBER_REGISTERED",
         relatedExternalId: member.externalId,
         payload: { memberExternalId: member.externalId, membershipDueExternalId: due.externalId },
         idempotencyKey: `member-registration:${member.id}`,

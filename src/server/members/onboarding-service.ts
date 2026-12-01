@@ -2,6 +2,7 @@ import { prisma } from "../database/prisma";
 import { needsInitialMembershipPayment, onboardingMemberSelect } from "./paid-onboarding";
 import { isDuePayable } from "../payments/payment-integrity";
 import { onlinePaymentAvailability } from "../payments/online-payment-service";
+import { readTestingInvitation } from "./testing-membership-service";
 
 export async function readOwnOnboarding(userId: string) {
   const member = await prisma.member.findUniqueOrThrow({
@@ -43,6 +44,7 @@ export async function readOwnOnboarding(userId: string) {
     emailVerified: !!member.user.emailVerifiedAt,
     paymentRequired: needsInitialMembershipPayment(member),
     grantApproved: member.membershipGrants.length > 0,
+    testingTeam: await readTestingInvitation(member.user.email),
     onlineAvailable: onlinePaymentAvailability().available,
     walletBalancePaise: wallet?.balancePaise ?? 0,
     due: due

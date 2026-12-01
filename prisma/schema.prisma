@@ -176,34 +176,35 @@ enum NewsStatus {
 }
 
 model User {
-  id                       String                  @id @default(uuid()) @db.Uuid
-  externalId               String                  @unique @default(uuid()) @db.Uuid
-  email                    String?                 @unique
-  mobile                   String?                 @unique
-  passwordHash             String?
-  emailVerifiedAt          DateTime?
-  mobileVerifiedAt         DateTime?
-  pendingEmail             String?                 @unique
-  pendingMobile            String?                 @unique
-  status                   UserStatus              @default(ACTIVE)
-  createdAt                DateTime                @default(now())
-  updatedAt                DateTime                @updatedAt
-  member                   Member?
-  roles                    UserRole[]
-  auditLogs                AuditLog[]              @relation("AuditActor")
-  verifiedNominees         NomineeVerification[]   @relation("NomineeVerifier")
-  sessions                 AuthSession[]
-  otpChallenges            OtpChallenge[]
-  passwordResets           PasswordReset[]
-  comments                 Comment[]
-  newsComments             NewsComment[]
-  notifications            Notification[]
-  deletionRequest          AccountDeletionRequest?
-  contentReports           ContentReport[]         @relation("ContentReporter")
-  reviewedReports          ContentReport[]         @relation("ContentReviewer")
-  blockedUsers             UserBlock[]             @relation("BlockOwner")
-  blockedBy                UserBlock[]             @relation("BlockedUser")
-  approvedMembershipGrants MembershipGrant[]       @relation("MembershipGrantApprover")
+  id                         String                        @id @default(uuid()) @db.Uuid
+  externalId                 String                        @unique @default(uuid()) @db.Uuid
+  email                      String?                       @unique
+  mobile                     String?                       @unique
+  passwordHash               String?
+  emailVerifiedAt            DateTime?
+  mobileVerifiedAt           DateTime?
+  pendingEmail               String?                       @unique
+  pendingMobile              String?                       @unique
+  status                     UserStatus                    @default(ACTIVE)
+  createdAt                  DateTime                      @default(now())
+  updatedAt                  DateTime                      @updatedAt
+  member                     Member?
+  roles                      UserRole[]
+  auditLogs                  AuditLog[]                    @relation("AuditActor")
+  verifiedNominees           NomineeVerification[]         @relation("NomineeVerifier")
+  sessions                   AuthSession[]
+  otpChallenges              OtpChallenge[]
+  passwordResets             PasswordReset[]
+  comments                   Comment[]
+  newsComments               NewsComment[]
+  notifications              Notification[]
+  deletionRequest            AccountDeletionRequest?
+  contentReports             ContentReport[]               @relation("ContentReporter")
+  reviewedReports            ContentReport[]               @relation("ContentReviewer")
+  blockedUsers               UserBlock[]                   @relation("BlockOwner")
+  blockedBy                  UserBlock[]                   @relation("BlockedUser")
+  approvedMembershipGrants   MembershipGrant[]             @relation("MembershipGrantApprover")
+  approvedTestingInvitations TestingMembershipInvitation[]
 
   @@map("users")
 }
@@ -393,18 +394,34 @@ model MembershipPack {
 }
 
 model MembershipGrant {
-  id             String          @id @default(uuid()) @db.Uuid
-  externalId     String          @unique @default(uuid()) @db.Uuid
-  memberId       String          @unique @db.Uuid
-  approvedById   String          @db.Uuid
-  reason         String
-  idempotencyKey String          @unique
-  approvedAt     DateTime        @default(now())
-  member         Member          @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  approvedBy     User            @relation("MembershipGrantApprover", fields: [approvedById], references: [id], onDelete: Restrict)
-  pack           MembershipPack?
+  id                String                       @id @default(uuid()) @db.Uuid
+  externalId        String                       @unique @default(uuid()) @db.Uuid
+  memberId          String                       @unique @db.Uuid
+  approvedById      String                       @db.Uuid
+  reason            String
+  idempotencyKey    String                       @unique
+  approvedAt        DateTime                     @default(now())
+  member            Member                       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  approvedBy        User                         @relation("MembershipGrantApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  pack              MembershipPack?
+  testingInvitation TestingMembershipInvitation?
 
   @@map("membership_grants")
+}
+
+model TestingMembershipInvitation {
+  id           String           @id @default(uuid()) @db.Uuid
+  externalId   String           @unique @default(uuid()) @db.Uuid
+  email        String           @unique
+  approvedById String           @db.Uuid
+  reason       String
+  createdAt    DateTime         @default(now())
+  revokedAt    DateTime?
+  grantId      String?          @unique @db.Uuid
+  approvedBy   User             @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  grant        MembershipGrant? @relation(fields: [grantId], references: [id], onDelete: Restrict)
+
+  @@map("testing_membership_invitations")
 }
 
 model Coordinator {

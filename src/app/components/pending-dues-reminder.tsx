@@ -61,11 +61,46 @@ export function PendingDuesContent({ dues, onDismiss }: { dues: PendingDue[]; on
   );
 }
 
-export function PendingDuesReminder() {
+export type TestingMembershipNotice = { externalId: string; title: string; body: string };
+
+export function TestingMembershipWelcome({
+  notice,
+  busy,
+  error,
+  onDismiss,
+}: {
+  notice: TestingMembershipNotice;
+  busy: boolean;
+  error: string;
+  onDismiss(): void;
+}) {
+  return (
+    <>
+      <p className="eyebrow">TESTING TEAM</p>
+      <h2 id="pending-dues-title">{notice.title}</h2>
+      <p id="pending-dues-description">{notice.body}</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="dues-reminder-actions">
+        <button disabled={busy} onClick={onDismiss}>
+          {busy ? "Please wait…" : "Got it, thank you"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function PendingDuesReminder({
+  testingNotice,
+}: { testingNotice?: TestingMembershipNotice | null } = {}) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const dismissed = useRef("");
   const [dues, setDues] = useState<PendingDue[]>([]);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const [noticeError, setNoticeError] = useState("");
+  const noticeLock = useRef(false);
+  const showNotice = !!testingNotice && !noticeDismissed;
   const enabled = shouldCheckPendingDues(pathname);
   const signature = pendingDuesKey(dues);
 
@@ -100,10 +135,31 @@ export function PendingDuesReminder() {
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (enabled && dues.length && dismissed.current !== signature) {
+    if (enabled && (showNotice || (dues.length && dismissed.current !== signature))) {
       if (!element.open) element.showModal();
     } else if (element.open) element.close();
-  }, [dues, signature, enabled]);
+  }, [dues, signature, enabled, showNotice]);
+
+  const dismissNotice = async () => {
+    if (!testingNotice || noticeLock.current) return;
+    noticeLock.current = true;
+    setNoticeBusy(true);
+    setNoticeError("");
+    try {
+      const response = await fetch(`/api/member/notifications/${testingNotice.externalId}/read`, {
+        method: "POST",
+      });
+      if (!response.ok) throw new Error("Please retry to dismiss this welcome message.");
+      dismissed.current = signature;
+      setNoticeDismissed(true);
+      dialog.current?.close();
+    } catch {
+      setNoticeError("Your acknowledgement could not be saved. Please retry.");
+    } finally {
+      noticeLock.current = false;
+      setNoticeBusy(false);
+    }
+  };
 
   const dismiss = () => {
     dismissed.current = signature;
@@ -116,11 +172,25 @@ export function PendingDuesReminder() {
       className="dues-reminder"
       aria-labelledby="pending-dues-title"
       aria-describedby="pending-dues-description"
-      onCancel={() => {
+      onCancel={(event) => {
+        if (showNotice) {
+          event.preventDefault();
+          void dismissNotice();
+          return;
+        }
         dismissed.current = signature;
       }}
     >
-      <PendingDuesContent dues={dues} onDismiss={dismiss} />
+      {showNotice && testingNotice ? (
+        <TestingMembershipWelcome
+          notice={testingNotice}
+          busy={noticeBusy}
+          error={noticeError}
+          onDismiss={() => void dismissNotice()}
+        />
+      ) : (
+        <PendingDuesContent dues={dues} onDismiss={dismiss} />
+      )}
     </dialog>
   );
 }

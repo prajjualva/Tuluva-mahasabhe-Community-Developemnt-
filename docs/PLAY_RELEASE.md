@@ -1,5 +1,11 @@
 # Tuluva Mahasabhe Android release
 
+## Console work - 1 December 2026
+
+The Financial features declaration was saved with mobile payments/digital wallets and crowdfunding/chit funds, bringing setup to 8 of 11 completed tasks. It has not been sent for review. The Data safety draft now marks profile photos as required, matching current registration; the draft was saved, not submitted. Target audience remains blocked by incomplete reviewer sign-in details. Reviewer hosting and the Organization-account requirement remain independent release prerequisites.
+
+The closed-test dashboard still showed zero opted-in testers. The existing internal testing link does not start the closed-test clock. New personal accounts require at least 12 opted-in closed testers for 14 continuous days before applying for production access. Testers may join on different days, but the last of the necessary 12 determines the earliest qualifying date. App membership grants do not count as Google Play opt-ins.
+
 ## Website onboarding release - 25 November 2026
 
 The live website now requires a photo for new registrations and routes them directly to their initial membership payment. Protected Member features open after verified settlement or an explicitly audited Admin membership grant. Admin → Members provides offline-payment confirmation and a separately labelled fee-exemption grant. Welcome packs include the ID card, certificate and receipt/exemption record, with private downloads and verified-email delivery. See [implementation and validated release evidence](PAID_MEMBER_ONBOARDING.md#validated-website-release---25-november-2026).

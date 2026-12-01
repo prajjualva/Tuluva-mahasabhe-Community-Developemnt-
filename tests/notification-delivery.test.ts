@@ -18,6 +18,15 @@ const welcome = {
 };
 
 describe("transactional notification transports", () => {
+  it("keeps testing-team registration emails free of initial payment demands", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "mail-id" }));
+    const send = notificationTransport("EMAIL", configuration, request);
+    expect(await send?.({ ...welcome, template: "TESTING_TEAM_REGISTERED" })).toBe("ACCEPTED");
+    const body = JSON.parse(String(request.mock.calls[0][1]?.body));
+    expect(body.text).toContain("No initial membership payment is required");
+    expect(body.text).toContain("verify your email");
+    expect(body.text).not.toContain("complete your initial membership payment");
+  });
   it("will not send the activated welcome without all membership attachments", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "mail-id" }));
     const send = notificationTransport("EMAIL", configuration, request);
