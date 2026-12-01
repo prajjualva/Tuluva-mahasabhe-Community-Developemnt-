@@ -56,6 +56,36 @@ failures, successful retry, real zero balances, delayed response ordering,
 invalidated requests, inactive queries, honest initial states across workspaces,
 wallet selection prerequisites and compact activation lookup filters.
 
-Acceptance results and deployment evidence will be recorded after browser and CI
-checks. The audit does not claim that every possible defect or every external
-provider delivery has been exercised.
+## Acceptance and deployment — 1 December 2026
+
+Runtime source `86362fc` passed [CI 46448642616](https://github.com/prajjualva/Tuluva-mahasabhe-Community-Developemnt-/actions/runs/46448642616):
+**454 tests across 103 files, zero skips**. The run includes isolated PostgreSQL
+migration/seed, dependency audit, type checks, formatting, lint and production
+build. Local validation passed 413 tests with 41 database cases intentionally
+skipped; formatting, lint and the production build passed separately.
+
+Isolated browser acceptance verified:
+
+- Wallet credit is disabled before member lookup/selection. Searching returns the
+  named member with a compact reference; starting another search removes the old
+  selection and disables the credit form while loading. No credit was submitted.
+- An expired session produced an explicit Foundation-activity load error and
+  retry control, without false zero/empty dashboard figures. After signing in in
+  another test tab, retry on the original screen recovered the correct figures.
+- Member assignment loaded the active Coordinator choices; the Community Support
+  Plan displayed **Payment pending**, rather than a raw database code.
+- At 390px the reviewed wallet, dashboard and Member plan views had no horizontal
+  overflow. Temporary tabs/server/private access files were removed, persistent
+  review history retained, and the browser viewport restored.
+
+Deployment `dpl_81DhYJUgNmDxhhry9WZ9ZdhcfShh` was built from a clean archive with
+production preflight and promoted to `https://tuluva-mahasabhe.vercel.app` after
+CI and browser acceptance. Live read-only acceptance confirmed the new member
+lookup and disabled wallet controls before selection. The signed-in Admin
+dashboard was left open. No live payment, refund, grant, approval, credit or role
+change was made for this audit. The source changes do not alter financial rules
+or server authorization.
+
+The audit does not claim that every possible defect or every external provider
+delivery has been exercised. Continue using the release checklist and regression
+suite for subsequent changes.
